@@ -1,13 +1,11 @@
 // public/assets/js/meta-pixel.js
-// Central Meta Pixel & Consent Management Engine for Dandy Cosmetics
+// Central Meta Pixel Engine for Dandy Cosmetics
 // Pixel ID: 1678552386587380
 
 (function (window, document) {
   'use strict';
 
   var PIXEL_ID = '1678552386587380';
-  var CONSENT_STORAGE_KEY = 'dandy_marketing_consent'; // 'granted' | 'denied'
-  var CONSENT_COOKIE_KEY = 'dandy_consent_choice'; // 'all' | 'essential' | 'refused'
 
   var isInitialized = false;
   var pageViewFired = false;
@@ -34,51 +32,6 @@
     return false;
   }
 
-  // Check user consent status
-  function getConsentStatus() {
-    try {
-      var storage = window.localStorage;
-      if (!storage) return 'unset';
-      var stored = storage.getItem(CONSENT_STORAGE_KEY);
-      if (stored === 'granted' || stored === 'denied') {
-        return stored;
-      }
-      var cookieVal = storage.getItem(CONSENT_COOKIE_KEY);
-      if (cookieVal === 'all') return 'granted';
-      if (cookieVal === 'essential' || cookieVal === 'refused') return 'denied';
-    } catch (e) {}
-    return 'unset';
-  }
-
-  function setConsentStatus(status) {
-    try {
-      var storage = window.localStorage;
-      if (storage) {
-        if (status === 'granted') {
-          storage.setItem(CONSENT_STORAGE_KEY, 'granted');
-          storage.setItem(CONSENT_COOKIE_KEY, 'all');
-        } else {
-          storage.setItem(CONSENT_STORAGE_KEY, 'denied');
-          storage.setItem(CONSENT_COOKIE_KEY, 'essential');
-        }
-      }
-    } catch (e) {}
-
-    // Dispatch event so other components / banner can update UI
-    window.dispatchEvent(new CustomEvent('dandy:consent-changed', { detail: { consent: status } }));
-
-    if (status === 'granted') {
-      initPixelIfAllowed();
-    } else {
-      // If denied, revoke consent in Meta Pixel runtime if already loaded
-      if (typeof window.fbq === 'function') {
-        try {
-          window.fbq('consent', 'revoke');
-        } catch (err) {}
-      }
-    }
-  }
-
   // Inject Meta Pixel Base Script safely (exactly once)
   function injectPixelBaseCode() {
     if (window.fbq) return;
@@ -98,41 +51,44 @@
       t.async = !0;
       t.src = v;
       s = b.getElementsByTagName(e)[0];
-      s.parentNode.insertBefore(t, s);
+      if (s && s.parentNode) {
+        s.parentNode.insertBefore(t, s);
+      } else if (b.head) {
+        b.head.appendChild(t);
+      }
     })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
     /* eslint-enable */
   }
 
-  function initPixelIfAllowed() {
+  // Automatically initialize Meta Pixel on public storefront pages (ignores any legacy consent storage values)
+  function initPixel() {
     if (isExcludedRoute()) {
-      return;
-    }
-
-    var consent = getConsentStatus();
-    if (consent !== 'granted') {
-      return;
+      return false;
     }
 
     if (!isInitialized) {
       injectPixelBaseCode();
       if (typeof window.fbq === 'function') {
-        window.fbq('consent', 'grant');
-        window.fbq('init', PIXEL_ID);
-        isInitialized = true;
-      }
-    } else {
-      // If already initialized and re-granted after being denied, ensure grant is re-asserted
-      if (typeof window.fbq === 'function') {
         try {
           window.fbq('consent', 'grant');
-        } catch (e) {}
+          window.fbq('init', PIXEL_ID);
+          isInitialized = true;
+        } catch (e) {
+          return false;
+        }
       }
     }
 
-    if (!pageViewFired && typeof window.fbq === 'function') {
-      window.fbq('track', 'PageView');
-      pageViewFired = true;
+    if (isInitialized && !pageViewFired && typeof window.fbq === 'function') {
+      try {
+        window.fbq('track', 'PageView');
+        pageViewFired = true;
+      } catch (e) {
+        return false;
+      }
     }
+
+    return isInitialized;
   }
 
   // Helper to format standard products and collection items into valid Meta payload
@@ -159,14 +115,9 @@
       return false;
     }
 
-    var consent = getConsentStatus();
-    if (consent !== 'granted') {
-      return false;
-    }
-
-    // Ensure Pixel is initialized if consent is granted
+    // Ensure Pixel is initialized automatically
     if (!isInitialized) {
-      initPixelIfAllowed();
+      initPixel();
     }
 
     if (typeof window.fbq !== 'function') {
@@ -206,9 +157,11 @@
   // Expose Global DandyMeta Bridge
   window.DandyMeta = {
     PIXEL_ID: PIXEL_ID,
-    getConsent: getConsentStatus,
-    setConsent: setConsentStatus,
     isExcludedRoute: isExcludedRoute,
+    isInitialized: function () {
+      return isInitialized;
+    },
+    init: initPixel,
     normalizeContentIds: normalizeContentIds,
     track: trackEvent,
 
@@ -379,11 +332,13 @@
     }
   };
 
-  // Attempt auto-initialization on load
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initPixelIfAllowed);
-  } else {
-    initPixelIfAllowed();
+  // Auto-initialize immediately on public storefront pages
+  if (!isExcludedRoute()) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initPixel);
+    } else {
+      initPixel();
+    }
   }
 
 })(window, document);

@@ -11,6 +11,10 @@ import { resolveClientLocalizedProductName, resolveClientLocalizedVariantName } 
 import { EN_PINK_FRIDAY_OVERLAY } from '../i18n/content/en/pink-friday';
 import { getIconSvg } from './icons';
 import {
+  selectCartRecommendations,
+  type RecommendationCatalogProduct,
+} from './cart-recommendations';
+import {
   buildCreateOrderPayload,
   calculateCartSubtotal,
   calculateShippingQuote,
@@ -108,9 +112,11 @@ export function initCartCheckoutPage(): void {
   let currentStep = 1;
   let hasFiredInitiateCheckout = false;
   let isSubmitting = false;
+  let isInternalCartSync = false;
   let pendingRemoveIndex: number | null = null;
   let lastRemoveTrigger: HTMLElement | null = null;
   let customerSavedAddresses: Record<string, any> = {};
+  let lastRenderedRecIds = '';
 
   const checkoutFlowViews = document.getElementById('checkoutFlowViews');
   const cartEmptyState = document.getElementById('cartEmptyState');
@@ -120,6 +126,19 @@ export function initCartCheckoutPage(): void {
   const freeShippingText = document.getElementById('freeShippingText');
   const freeShippingFill = document.getElementById('freeShippingFill');
   const freeShippingPctLabel = document.getElementById('freeShippingPctLabel');
+
+  const recSection = document.getElementById('cartRecommendationsSection');
+  const recGrid = document.getElementById('cartRecommendationsGrid');
+  const recTemplate = document.getElementById('cartRecCardsPool') as HTMLTemplateElement | null;
+  const recCatalog: RecommendationCatalogProduct[] = (() => {
+    try {
+      const raw = document.getElementById('cartRecCatalogData')?.textContent || '[]';
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
 
   const subtotalValSummary = document.getElementById('subtotalValSummary');
   const shippingCostSummary1 = document.getElementById('shippingCostSummary1');
@@ -157,7 +176,7 @@ export function initCartCheckoutPage(): void {
     }
   }
 
-  function persistCart(nextCart: CartItemInput[]): void {
+  function persistCart(nextCart: CartItemInput[], silentEvent = false): void {
     const serialized = JSON.stringify(nextCart);
     try {
       localStorage.setItem('cart', serialized);
@@ -165,7 +184,14 @@ export function initCartCheckoutPage(): void {
     } catch {
       // Ignore private browsing quota errors
     }
-    window.dispatchEvent(new CustomEvent('cart-updated'));
+    if (!silentEvent) {
+      isInternalCartSync = true;
+      try {
+        window.dispatchEvent(new CustomEvent('cart-updated', { detail: { source: 'cart-client' } }));
+      } finally {
+        isInternalCartSync = false;
+      }
+    }
     if (typeof window.updateSharedCartCount === 'function') {
       window.updateSharedCartCount();
     }
@@ -178,7 +204,12 @@ export function initCartCheckoutPage(): void {
     } catch {
       // Ignore storage errors
     }
-    window.dispatchEvent(new CustomEvent('cart-updated'));
+    isInternalCartSync = true;
+    try {
+      window.dispatchEvent(new CustomEvent('cart-updated', { detail: { source: 'cart-client' } }));
+    } finally {
+      isInternalCartSync = false;
+    }
     if (typeof window.updateSharedCartCount === 'function') {
       window.updateSharedCartCount();
     }
@@ -188,7 +219,7 @@ export function initCartCheckoutPage(): void {
     window.DandyToast?.show({ type, message });
   }
 
-  function reconcileCartWithCampaign(): void {
+  function reconcileCartWithCampaign(options: { silentEvent?: boolean } = {}): void {
     let modified = false;
     cart.forEach((item) => {
       if (item.type === 'collection' || item.isCollection || item.collectionId) {
@@ -246,8 +277,53 @@ export function initCartCheckoutPage(): void {
     });
 
     if (modified) {
-      persistCart(cart);
+      persistCart(cart, Boolean(options.silentEvent));
     }
+  }
+
+  function renderCartRecommendations(): void {
+    if (!recSection || !recGrid) return;
+
+    if (!cart || cart.length === 0 || currentStep !== 1 || recCatalog.length === 0 || !recTemplate) {
+      recSection.hidden = true;
+      if (!cart || cart.length === 0) {
+        recGrid.innerHTML = '';
+        lastRenderedRecIds = '';
+      }
+      return;
+    }
+
+    const recommended = selectCartRecommendations(cart, recCatalog, { limit: 4 });
+    if (recommended.length === 0) {
+      recSection.hidden = true;
+      recGrid.innerHTML = '';
+      lastRenderedRecIds = '';
+      return;
+    }
+
+    const nextIdsKey = recommended.map((p) => p.id).join(',');
+    if (nextIdsKey !== lastRenderedRecIds) {
+      recGrid.innerHTML = '';
+      const poolFragment = recTemplate.content;
+      const poolCards = new Map<string, Element>();
+      poolFragment.querySelectorAll('.dandy-pcard[data-product-id]').forEach((cardEl) => {
+        const pid = cardEl.getAttribute('data-product-id');
+        if (pid && !poolCards.has(pid)) {
+          poolCards.set(pid, cardEl);
+        }
+      });
+
+      for (const prod of recommended) {
+        const sourceCard = poolCards.get(prod.id);
+        if (!sourceCard) continue;
+        const cloned = document.importNode(sourceCard, true);
+        recGrid.appendChild(cloned);
+      }
+
+      lastRenderedRecIds = nextIdsKey;
+    }
+
+    recSection.hidden = recGrid.children.length === 0;
   }
 
   function getFormInputValues() {
@@ -347,6 +423,7 @@ export function initCartCheckoutPage(): void {
     if (!cart || cart.length === 0) {
       if (checkoutFlowViews) checkoutFlowViews.hidden = true;
       if (cartEmptyState) cartEmptyState.hidden = false;
+      renderCartRecommendations();
       return;
     }
 
@@ -473,6 +550,7 @@ export function initCartCheckoutPage(): void {
     });
 
     updateSummaryTotals();
+    renderCartRecommendations();
   }
 
   function changeQty(index: number, delta: number): void {
@@ -652,6 +730,8 @@ export function initCartCheckoutPage(): void {
       reviewSubmitError.textContent = '';
       reviewSubmitError.hidden = true;
     }
+
+    renderCartRecommendations();
 
     window.DandyToast?.clear();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -1083,9 +1163,23 @@ export function initCartCheckoutPage(): void {
   window.addEventListener('storage', (event) => {
     if (event.key === 'cart' || event.key === 'dandy_cart') {
       cart = parseCartArrayFromStrings(safeGetStorage('cart'), safeGetStorage('dandy_cart'));
-      reconcileCartWithCampaign();
+      reconcileCartWithCampaign({ silentEvent: true });
       renderCartItems();
     }
+  });
+
+  window.addEventListener('cart-updated', (event) => {
+    if (isInternalCartSync) return;
+    if (event instanceof CustomEvent && event.detail?.source === 'cart-client') return;
+
+    cart = parseCartArrayFromStrings(safeGetStorage('cart'), safeGetStorage('dandy_cart'));
+    try {
+      localStorage.setItem('dandy_cart', JSON.stringify(cart));
+    } catch {
+      // Ignore storage errors
+    }
+    reconcileCartWithCampaign({ silentEvent: true });
+    renderCartItems();
   });
 
   // Expose compatibility shims

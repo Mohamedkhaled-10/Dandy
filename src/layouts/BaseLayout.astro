@@ -3,7 +3,6 @@
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import DashboardNav from '../components/DashboardNav.astro';
-import ConsentBanner from '../components/ConsentBanner.astro';
 import ToastHost from '../components/ui/ToastHost.astro';
 import { getPublishedPinkFridayCampaign } from '../utils/pink-friday-server.ts';
 import { isExcludedMotionRoute } from '../scripts/page-entrance';
@@ -143,7 +142,7 @@ const enableStorefrontMotion =
   <link rel="stylesheet" href="/assets/css/style.css" />
   <link rel="stylesheet" href="/assets/css/layout.css" />
 
-  <!-- Central Meta Pixel & Consent Bridge (Pre-Consent Gated) -->
+  <!-- Central Meta Pixel Engine (Automatic Storefront Activation) -->
   <script is:inline src="/assets/js/meta-pixel.js"></script>
 
   <!-- Firebase Compat SDKs with verified SRI Hashes -->
@@ -248,9 +247,6 @@ const enableStorefrontMotion =
 
   <!-- Global DandyToast Notification Host -->
   <ToastHost locale={resolvedLang} />
-
-  <!-- Cookie Consent Banner for Marketing & Analytics Tracking -->
-  <ConsentBanner locale={resolvedLang} />
 
   {enableStorefrontMotion && (
     <script>

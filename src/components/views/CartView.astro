@@ -1,11 +1,18 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../ui/Icon.astro';
+import ProductCard from '../product/ProductCard.astro';
 import CheckoutPageHeader from '../commerce/CheckoutPageHeader.astro';
 import CheckoutStepper from '../commerce/CheckoutStepper.astro';
 import CartRemoveDialog from '../commerce/CartRemoveDialog.astro';
 import { GOVERNORATES } from '../../scripts/purchase-flow';
-import { SITE_URL } from '../../utils/products';
+import { isProductSoldOut } from '../../scripts/product-card';
+import { getAllProducts, SITE_URL } from '../../utils/products';
+import { getCategorySlugForProduct } from '../../utils/categories';
+import {
+  calculatePinkFridayPricing,
+  getPublishedPinkFridayCampaign,
+} from '../../utils/pink-friday-server';
 import { buildLocalizedPath } from '../../i18n/routes';
 import type { Locale } from '../../i18n/types';
 
@@ -19,6 +26,35 @@ const allProductsHref = buildLocalizedPath('/all-products', locale);
 const specialOffersHref = buildLocalizedPath('/special-offers', locale);
 const turnstileSiteKey = process.env.PUBLIC_TURNSTILE_SITE_KEY || '';
 const canonicalUrl = `${SITE_URL}${buildLocalizedPath('/cart', locale)}`;
+
+const [allProducts, pinkFridayCampaign] = await Promise.all([
+  getAllProducts(),
+  getPublishedPinkFridayCampaign(),
+]);
+
+const recEligibleCatalog = allProducts.filter(
+  (p) => p && !p.isHidden && !isProductSoldOut(p) && Number(p.price) > 0
+);
+
+const recCatalogData = recEligibleCatalog.map((p) => {
+  const pf = calculatePinkFridayPricing(p, pinkFridayCampaign);
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category || '',
+    resolvedCategorySlug: getCategorySlugForProduct(p),
+    price: Number(p.price) || 0,
+    bestSeller: Boolean(p.bestSeller),
+    onSale: Boolean(p.onSale),
+    isPinkFriday: Boolean(pf?.isEligible),
+    avgRating: Number(p.avgRating) || Number(p.rating) || 0,
+    reviewCount: Number(p.reviewCount) || 0,
+    isHidden: false,
+    isSoldOut: false,
+    inStock: p.inStock !== false,
+    stockQuantity: p.stockQuantity ?? null,
+  };
+});
 
 const pageTitle = isEn
   ? 'Shopping Bag & Checkout | Dandy Cosmetics'
@@ -232,6 +268,47 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
                 </p>
               </aside>
             </div>
+
+            <!-- Curated Cart Product Recommendations (Step 1 & Non-Empty Bag Only) -->
+            <section
+              id="cartRecommendationsSection"
+              class="dandy-cart-rec-section"
+              aria-labelledby="cartRecommendationsHeading"
+              hidden
+            >
+              <div class="dandy-cart-rec-head">
+                <div class="dandy-cart-rec-head-text">
+                  <h2 id="cartRecommendationsHeading" class="dandy-cart-rec-title dandy-font-ar-display">
+                    {isEn ? 'You May Also Like' : 'قد تناسبك هذه المنتجات أيضًا'}
+                  </h2>
+                  <p class="dandy-cart-rec-sub">
+                    {isEn
+                      ? 'Complementary botanical care curated to pair with items in your bag.'
+                      : 'ترشيحات مختارة بعناية لتكملة روتين العناية مع المنتجات الموجودة في حقيبتكِ.'}
+                  </p>
+                </div>
+                <a href={allProductsHref} class="dandy-cart-rec-more">
+                  <span>{isEn ? 'Explore All' : 'عرض الكل'}</span>
+                  <Icon name="arrow-left" size={15} strokeWidth={1.85} directional={true} />
+                </a>
+              </div>
+              <div id="cartRecommendationsGrid" class="dandy-cart-rec-grid"></div>
+            </section>
+
+            <script
+              type="application/json"
+              id="cartRecCatalogData"
+              set:html={JSON.stringify(recCatalogData).replace(/</g, '\\u003c')}
+            />
+            <template id="cartRecCardsPool">
+              {recEligibleCatalog.map((product) => (
+                <ProductCard
+                  product={product}
+                  pinkFridayPricing={calculatePinkFridayPricing(product, pinkFridayCampaign)}
+                  locale={locale}
+                />
+              ))}
+            </template>
           </section>
 
           <!-- STEP 2: SHIPPING DETAILS -->
@@ -1636,6 +1713,87 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
 
     .dandy-checkout-actions-bar .dandy-btn {
       width: 100%;
+    }
+  }
+
+  /* Cart Recommendations Section (Step 1) */
+  .dandy-cart-rec-section {
+    margin-top: clamp(28px, 4vw, 40px);
+    padding-top: clamp(22px, 3vw, 30px);
+    border-top: 1px solid var(--dandy-border-subtle);
+  }
+
+  .dandy-cart-rec-section[hidden] {
+    display: none;
+  }
+
+  .dandy-cart-rec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .dandy-cart-rec-head-text {
+    min-width: 0;
+  }
+
+  .dandy-cart-rec-title {
+    margin: 0 0 4px 0;
+    font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+    font-weight: 700;
+    color: var(--dandy-ink-primary);
+    line-height: 1.3;
+  }
+
+  .dandy-cart-rec-sub {
+    margin: 0;
+    font-size: var(--dandy-text-sm);
+    color: var(--dandy-ink-secondary);
+    line-height: 1.6;
+  }
+
+  .dandy-cart-rec-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--dandy-text-sm);
+    font-weight: 600;
+    color: var(--dandy-ink-primary);
+    text-decoration: none;
+    border-bottom: 1px solid var(--dandy-border-default);
+    padding-bottom: 3px;
+    transition: color var(--dandy-transition-fast), border-color var(--dandy-transition-fast);
+  }
+
+  .dandy-cart-rec-more:hover {
+    color: var(--dandy-accent-text);
+    border-color: var(--dandy-accent-primary);
+  }
+
+  .dandy-cart-rec-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .dandy-cart-rec-grid .dandy-pcard {
+    min-width: 0;
+  }
+
+  @media (max-width: 1023px) {
+    .dandy-cart-rec-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+  }
+
+  @media (max-width: 399px) {
+    .dandy-cart-rec-grid {
+      grid-template-columns: 1fr;
+      gap: 12px;
     }
   }
 </style>

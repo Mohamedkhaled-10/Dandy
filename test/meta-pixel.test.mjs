@@ -4,7 +4,77 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('Meta Pixel Engine & Config Validation', async (t) => {
+function createPixelHarness({
+  pathname = '/product/natural-rose-mist',
+  initialLocalStorage = {},
+  initialSessionStorage = {},
+  throwLocalStorage = false,
+  throwSessionStorage = false,
+} = {}) {
+  const fakeStorage = new Map(Object.entries(initialLocalStorage));
+  const fakeSession = new Map(Object.entries(initialSessionStorage));
+  const fbqCalls = [];
+  let injectedScripts = 0;
+
+  const mockWindow = {
+    location: { pathname },
+    localStorage: {
+      getItem: (k) => {
+        if (throwLocalStorage) throw new Error('SecurityError: localStorage blocked');
+        return fakeStorage.has(k) ? fakeStorage.get(k) : null;
+      },
+      setItem: (k, v) => {
+        if (throwLocalStorage) throw new Error('SecurityError: localStorage blocked');
+        fakeStorage.set(k, String(v));
+      },
+    },
+    sessionStorage: {
+      getItem: (k) => {
+        if (throwSessionStorage) throw new Error('SecurityError: Access is denied for this document');
+        return fakeSession.has(k) ? fakeSession.get(k) : null;
+      },
+      setItem: (k, v) => {
+        if (throwSessionStorage) throw new Error('SecurityError: Access is denied for this document');
+        fakeSession.set(k, String(v));
+      },
+    },
+    dispatchEvent: () => {},
+    fbq: function (...args) {
+      fbqCalls.push(args);
+    },
+  };
+  mockWindow.fbq.queue = [];
+
+  const mockDocument = {
+    readyState: 'complete',
+    addEventListener: () => {},
+    createElement: () => ({ setAttribute: () => {}, src: '', async: true }),
+    getElementsByTagName: () => [
+      {
+        parentNode: {
+          insertBefore: () => {
+            injectedScripts += 1;
+          },
+        },
+      },
+    ],
+  };
+
+  const pixelCode = fs.readFileSync(path.resolve('public/assets/js/meta-pixel.js'), 'utf8');
+  const fn = new Function('window', 'document', pixelCode);
+  fn(mockWindow, mockDocument);
+
+  return {
+    window: mockWindow,
+    fbqCalls,
+    getInjectedScriptsCount: () => injectedScripts,
+    setSessionBlocked: (blocked) => {
+      throwSessionStorage = blocked;
+    },
+  };
+}
+
+test('Meta Pixel Engine & Auto-Activation Config Validation', async (t) => {
   const pixelScriptPath = path.resolve('public/assets/js/meta-pixel.js');
   assert.ok(fs.existsSync(pixelScriptPath), 'meta-pixel.js must exist in public/assets/js');
 
@@ -19,16 +89,16 @@ test('Meta Pixel Engine & Config Validation', async (t) => {
     assert.match(content, /\/dashboard/, 'Dashboard routes must be excluded');
     assert.match(content, /\/login/, 'Admin login must be excluded');
     assert.match(content, /\/statues/, 'Internal stats must be excluded');
+    assert.match(content, /\/api\//, 'API routes must be excluded');
   });
 
-  await t.test('Consent management gating is enforced', () => {
-    assert.match(content, /getConsentStatus/, 'getConsentStatus must exist');
-    assert.match(content, /setConsentStatus/, 'setConsentStatus must exist');
-    assert.match(content, /granted/, 'Only granted status should allow tracking');
-  });
-
-  await t.test('Re-granting consent calls fbq consent grant even when initialized', () => {
-    assert.match(content, /window\.fbq\('consent',\s*'grant'\)/, 'Must call consent grant upon re-granting');
+  await t.test('Legacy consent gating is completely removed for automatic operation', () => {
+    assert.doesNotMatch(content, /getConsentStatus/, 'Legacy getConsentStatus must not exist');
+    assert.doesNotMatch(content, /setConsentStatus/, 'Legacy setConsentStatus must not exist');
+    assert.doesNotMatch(content, /dandy_marketing_consent/, 'Legacy consent storage key must not be read');
+    assert.doesNotMatch(content, /dandy_consent_choice/, 'Legacy consent choice key must not be read');
+    assert.match(content, /window\.fbq\('consent',\s*'grant'\)/, 'Automatic init must grant consent');
+    assert.match(content, /window\.fbq\('init',\s*PIXEL_ID\)/, 'Automatic init must initialize PIXEL_ID');
   });
 
   await t.test('Standard events are implemented', () => {
@@ -40,145 +110,149 @@ test('Meta Pixel Engine & Config Validation', async (t) => {
   });
 
   await t.test('Duplicate purchase prevention mechanism exists and is protected by try/catch', () => {
-    assert.match(content, /dandy_meta_purchase_fired_/, 'Purchase deduplication key must exist in storage check');
-    assert.match(content, /try\s*\{\s*var\s+sStorage\s*=\s*window\.sessionStorage;/, 'sessionStorage get must be wrapped in try/catch');
-    assert.match(content, /sStorage\.setItem\(storageKey,\s*'true'\);/, 'sessionStorage set must exist');
+    assert.match(content, /dandy_meta_purchase_fired_/, 'Purchase deduplication key must exist');
+    assert.match(content, /try\s*\{\s*var\s+sStorage\s*=\s*window\.sessionStorage;/, 'sessionStorage access must be wrapped in try/catch');
+    assert.match(content, /sStorage\.setItem\(storageKey,\s*'true'\);/, 'sessionStorage setItem must exist');
   });
 });
 
-test('BaseLayout integration', () => {
+test('BaseLayout & Consent UI Removal Validation', () => {
   const baseLayoutPath = path.resolve('src/layouts/BaseLayout.astro');
   const layoutContent = fs.readFileSync(baseLayoutPath, 'utf8');
 
   assert.match(layoutContent, /\/assets\/js\/meta-pixel\.js/, 'BaseLayout must include meta-pixel.js');
-  assert.match(layoutContent, /<ConsentBanner \/>/, 'BaseLayout must render ConsentBanner');
+  assert.doesNotMatch(layoutContent, /ConsentBanner/, 'BaseLayout must NOT import or render ConsentBanner');
+  assert.equal(
+    fs.existsSync(path.resolve('src/components/ConsentBanner.astro')),
+    false,
+    'ConsentBanner.astro component must be removed'
+  );
 });
 
-test('Cart InitiateCheckout isolation check', () => {
-  const cartPath = path.resolve('src/pages/cart.astro');
-  const cartContent = fs.readFileSync(cartPath, 'utf8');
+test('Cart InitiateCheckout & Invoice Purchase Integration Checks', () => {
+  const cartClientContent = fs.readFileSync(path.resolve('src/scripts/cart-client.ts'), 'utf8');
+  assert.match(cartClientContent, /step === 2 && !hasFiredInitiateCheckout/, 'InitiateCheckout must be tied to advancing to Step 2');
+  assert.match(cartClientContent, /trackInitiateCheckout/, 'cart-client must invoke DandyMeta.trackInitiateCheckout');
 
-  // Must not call InitiateCheckout at root of script
-  const endOfScript = cartContent.slice(-1000);
-  assert.doesNotMatch(endOfScript, /fbq\('track',\s*'InitiateCheckout'/, 'InitiateCheckout must not be fired on initial page load');
-  assert.match(cartContent, /step === 2 && !hasFiredInitiateCheckout/, 'InitiateCheckout must be tied to advancing to Step 2');
+  const invoiceClientContent = fs.readFileSync(path.resolve('src/scripts/invoice-client.ts'), 'utf8');
+  assert.match(invoiceClientContent, /window\.DandyMeta\.trackPurchase\(order\)/, 'invoice-client must invoke trackPurchase on validated order snapshot');
 });
 
-test('Invoice Purchase event uses clean product IDs and deduplication', () => {
-  const invoicePath = path.resolve('src/pages/invoice.astro');
-  const invoiceContent = fs.readFileSync(invoicePath, 'utf8');
+test('PrivacyPolicyView discloses automatic Meta Pixel factually without consent controls', () => {
+  const privacyContent = fs.readFileSync(path.resolve('src/components/views/PrivacyPolicyView.astro'), 'utf8');
 
-  assert.match(invoiceContent, /window\.DandyMeta\.trackPurchase\(order\)/, 'Invoice must invoke trackPurchase on validated order snapshot');
+  assert.match(privacyContent, /1678552386587380/, 'Privacy policy must disclose Meta Pixel ID 1678552386587380');
+  assert.match(privacyContent, /PageView/, 'Privacy policy must disclose PageView event');
+  assert.match(privacyContent, /ViewContent/, 'Privacy policy must disclose ViewContent event');
+  assert.match(privacyContent, /AddToCart/, 'Privacy policy must disclose AddToCart event');
+  assert.match(privacyContent, /InitiateCheckout/, 'Privacy policy must disclose InitiateCheckout event');
+  assert.match(privacyContent, /Purchase/, 'Privacy policy must disclose Purchase event');
+  assert.doesNotMatch(privacyContent, /btn-grant-consent/, 'Privacy policy must NOT render grant consent control');
+  assert.doesNotMatch(privacyContent, /btn-revoke-consent/, 'Privacy policy must NOT render revoke consent control');
+  assert.doesNotMatch(privacyContent, /dandy-consent-control/, 'Privacy policy must NOT include legacy consent control box');
 });
 
-test('Privacy policy has disclosure and user controls', () => {
-  const privacyPath = path.resolve('src/pages/privacy-policy.astro');
-  const privacyContent = fs.readFileSync(privacyPath, 'utf8');
+test('Functional Simulation: Automatic Pixel Initialization, Legacy Storage Ignored, Excluded Routes & Events', async (t) => {
+  await t.test('1. Fresh visitor initializes automatically and sends PageView once', () => {
+    const h = createPixelHarness({ pathname: '/' });
+    assert.equal(h.window.DandyMeta.isInitialized(), true);
+    assert.ok(h.fbqCalls.some((c) => c[0] === 'consent' && c[1] === 'grant'));
+    assert.ok(h.fbqCalls.some((c) => c[0] === 'init' && c[1] === '1678552386587380'));
+    const pageViews = h.fbqCalls.filter((c) => c[0] === 'track' && c[1] === 'PageView');
+    assert.equal(pageViews.length, 1, 'PageView should fire once on load');
 
-  assert.match(privacyContent, /1678552386587380/, 'Privacy policy must disclose Meta Pixel ID');
-  assert.match(privacyContent, /btn-grant-consent/, 'Privacy policy must have grant consent button');
-  assert.match(privacyContent, /btn-revoke-consent/, 'Privacy policy must have revoke consent button');
-});
+    // Calling init() again must not duplicate PageView
+    h.window.DandyMeta.init();
+    const pageViewsAfter = h.fbqCalls.filter((c) => c[0] === 'track' && c[1] === 'PageView');
+    assert.equal(pageViewsAfter.length, 1, 'PageView must not duplicate');
+  });
 
-test('Functional In-Memory Browser Pixel Simulation: Unset -> Granted -> Denied -> Granted & Purchase Protections', async (t) => {
-  // Simulate DOM and Window environment for deep unit-level verification
-  const fakeStorage = new Map();
-  const fakeSession = new Map();
-  let sessionBlocked = false;
-
-  const mockWindow = {
-    location: { pathname: '/product/natural-rose-mist' },
-    localStorage: {
-      getItem: (k) => fakeStorage.get(k) || null,
-      setItem: (k, v) => fakeStorage.set(k, String(v))
-    },
-    sessionStorage: {
-      getItem: (k) => {
-        if (sessionBlocked) throw new Error('SecurityError: Access is denied for this document');
-        return fakeSession.get(k) || null;
+  await t.test('2. Legacy "denied" or "refused" consent in localStorage is completely ignored', () => {
+    const h = createPixelHarness({
+      pathname: '/all-products',
+      initialLocalStorage: {
+        dandy_marketing_consent: 'denied',
+        dandy_consent_choice: 'refused',
       },
-      setItem: (k, v) => {
-        if (sessionBlocked) throw new Error('SecurityError: Access is denied for this document');
-        fakeSession.set(k, String(v));
-      }
-    },
-    dispatchEvent: () => {}
-  };
-
-  const mockDocument = {
-    readyState: 'complete',
-    addEventListener: () => {},
-    createElement: () => ({ setAttribute: () => {}, src: '', async: true }),
-    getElementsByTagName: () => [{ parentNode: { insertBefore: () => {} } }]
-  };
-
-  // Track calls to fbq
-  const fbqCalls = [];
-  mockWindow.fbq = function (...args) {
-    fbqCalls.push(args);
-  };
-  mockWindow.fbq.queue = [];
-
-  // Evaluate the exact logic from meta-pixel.js inside this mock scope
-  const pixelCode = fs.readFileSync(path.resolve('public/assets/js/meta-pixel.js'), 'utf8');
-  const fn = new Function('window', 'document', pixelCode);
-  fn(mockWindow, mockDocument);
-
-  await t.test('1. Initial state is unset, no events fired', () => {
-    assert.equal(mockWindow.DandyMeta.getConsent(), 'unset');
-    const fired = mockWindow.DandyMeta.track('ViewContent', { content_name: 'Rose' });
-    assert.equal(fired, false, 'No events should fire when consent is unset');
+    });
+    assert.equal(h.window.DandyMeta.isInitialized(), true);
+    assert.ok(h.fbqCalls.some((c) => c[0] === 'track' && c[1] === 'PageView'));
+    assert.equal(
+      h.window.DandyMeta.trackViewContent({ id: '-OvPpP6udx6LlLOL9O34', name: 'Cleanser', price: 175 }),
+      true
+    );
   });
 
-  await t.test('2. Transition to granted initializes and fires PageView', () => {
-    mockWindow.DandyMeta.setConsent('granted');
-    assert.equal(mockWindow.DandyMeta.getConsent(), 'granted');
-    assert.ok(fbqCalls.some(c => c[0] === 'consent' && c[1] === 'grant'), 'fbq consent grant should be called');
-    assert.ok(fbqCalls.some(c => c[0] === 'init'), 'fbq init should be called');
-    assert.ok(fbqCalls.some(c => c[0] === 'track' && c[1] === 'PageView'), 'fbq PageView should be called');
-
-    const fired = mockWindow.DandyMeta.track('ViewContent', { content_name: 'Rose' });
-    assert.equal(fired, true, 'Events should fire when granted');
+  await t.test('3. Legacy "granted" value also initializes normally without errors', () => {
+    const h = createPixelHarness({
+      pathname: '/en/special-offers',
+      initialLocalStorage: {
+        dandy_marketing_consent: 'granted',
+        dandy_consent_choice: 'all',
+      },
+    });
+    assert.equal(h.window.DandyMeta.isInitialized(), true);
+    assert.ok(h.fbqCalls.some((c) => c[0] === 'track' && c[1] === 'PageView'));
   });
 
-  await t.test('3. Transition to denied revokes consent and halts events', () => {
-    mockWindow.DandyMeta.setConsent('denied');
-    assert.equal(mockWindow.DandyMeta.getConsent(), 'denied');
-    assert.ok(fbqCalls.some(c => c[0] === 'consent' && c[1] === 'revoke'), 'fbq consent revoke should be called');
-
-    const fired = mockWindow.DandyMeta.track('ViewContent', { content_name: 'Rose' });
-    assert.equal(fired, false, 'Events MUST NOT fire when denied');
+  await t.test('4. Excluded internal routes never initialize or send events', () => {
+    for (const route of ['/dashboard', '/dashboard-order', '/login', '/statues', '/api/create-order']) {
+      const h = createPixelHarness({ pathname: route });
+      assert.equal(h.window.DandyMeta.isExcludedRoute(), true, `Expected ${route} to be excluded`);
+      assert.equal(h.window.DandyMeta.isInitialized(), false, `Pixel must not init on ${route}`);
+      assert.equal(h.fbqCalls.length, 0, `No fbq calls allowed on ${route}`);
+      assert.equal(h.window.DandyMeta.track('PageView'), false, `Tracking blocked on ${route}`);
+    }
   });
 
-  await t.test('4. Transition back to granted re-asserts consent grant and re-enables events', () => {
-    const prevCallsCount = fbqCalls.length;
-    mockWindow.DandyMeta.setConsent('granted');
-    assert.equal(mockWindow.DandyMeta.getConsent(), 'granted');
+  await t.test('5. All standard storefront events fire cleanly with EGP currency and stripped IDs', () => {
+    const h = createPixelHarness({ pathname: '/cart' });
 
-    const newCalls = fbqCalls.slice(prevCallsCount);
-    assert.ok(newCalls.some(c => c[0] === 'consent' && c[1] === 'grant'), 'fbq consent grant MUST be called again');
+    assert.equal(
+      h.window.DandyMeta.trackViewContent({ id: '-OvPo-cuVeLHWSU8KQ22::v1', name: 'Serum', price: 275 }),
+      true
+    );
+    assert.equal(
+      h.window.DandyMeta.trackAddToCart({ id: '-OvPpP6udx6LlLOL9O34', name: 'Cleanser', price: 175, quantity: 2 }),
+      true
+    );
+    assert.equal(h.window.DandyMeta.trackSearch('shampoo'), true);
+    assert.equal(h.window.DandyMeta.trackSearch('a'), false, 'Single-char search ignored');
+    assert.equal(
+      h.window.DandyMeta.trackInitiateCheckout(
+        [{ id: '-OvPpP6udx6LlLOL9O34', quantity: 2, price: 175 }],
+        350
+      ),
+      true
+    );
 
-    const fired = mockWindow.DandyMeta.track('ViewContent', { content_name: 'Rose' });
-    assert.equal(fired, true, 'Events should resume firing when granted again');
+    const vc = h.fbqCalls.find((c) => c[1] === 'ViewContent');
+    assert.deepEqual(vc[2].content_ids, ['-OvPo-cuVeLHWSU8KQ22']);
+    assert.equal(vc[2].currency, 'EGP');
+
+    const atc = h.fbqCalls.find((c) => c[1] === 'AddToCart');
+    assert.equal(atc[2].value, 350);
+    assert.equal(atc[2].num_items, 2);
+
+    const ic = h.fbqCalls.find((c) => c[1] === 'InitiateCheckout');
+    assert.equal(ic[2].value, 350);
   });
 
-  await t.test('5. Purchase event validation: rejects unconfirmed/empty/invalid orders', () => {
-    // Empty order
-    assert.equal(mockWindow.DandyMeta.trackPurchase(null), false);
-    assert.equal(mockWindow.DandyMeta.trackPurchase({}), false);
+  await t.test('6. Purchase validation rejects invalid orders, fires once, and deduplicates', () => {
+    const h = createPixelHarness({ pathname: '/invoice' });
 
-    // Missing products
-    assert.equal(mockWindow.DandyMeta.trackPurchase({ invoiceCode: 'DNY-1001', products: [], totalAmount: 500 }), false);
+    assert.equal(h.window.DandyMeta.trackPurchase(null), false);
+    assert.equal(h.window.DandyMeta.trackPurchase({}), false);
+    assert.equal(h.window.DandyMeta.trackPurchase({ invoiceCode: 'DNY-1', products: [], totalAmount: 200 }), false);
+    assert.equal(
+      h.window.DandyMeta.trackPurchase({
+        invoiceCode: 'DNY-2',
+        products: [{ id: 'p1', quantity: 1, price: 0 }],
+        totalAmount: 0,
+      }),
+      false
+    );
 
-    // Missing total or zero total
-    assert.equal(mockWindow.DandyMeta.trackPurchase({
-      invoiceCode: 'DNY-1002',
-      products: [{ id: 'p1', quantity: 1, price: 0 }],
-      totalAmount: 0
-    }), false);
-  });
-
-  await t.test('6. Purchase event fires for confirmed order and deduplicates', () => {
     const validOrder = {
       invoiceCode: 'DNY-998877',
       totalAmount: 450,
@@ -188,40 +262,39 @@ test('Functional In-Memory Browser Pixel Simulation: Unset -> Granted -> Denied 
           type: 'collection',
           name: 'Pink Friday Hair Set',
           quantity: 1,
-          items: [{ productId: 'prod_shampoo' }, { productId: 'prod_oil' }]
-        }
-      ]
+          items: [{ productId: 'prod_shampoo' }, { productId: 'prod_oil' }],
+        },
+      ],
     };
 
-    const firstFire = mockWindow.DandyMeta.trackPurchase(validOrder);
-    assert.equal(firstFire, true, 'First purchase track must succeed');
-
-    // Find the purchase call
-    const purchaseCall = fbqCalls.find(c => c[0] === 'track' && c[1] === 'Purchase');
-    assert.ok(purchaseCall, 'Purchase call must exist');
+    assert.equal(h.window.DandyMeta.trackPurchase(validOrder), true);
+    const purchaseCall = h.fbqCalls.find((c) => c[0] === 'track' && c[1] === 'Purchase');
+    assert.ok(purchaseCall);
     assert.equal(purchaseCall[2].transaction_id, 'DNY-998877');
     assert.equal(purchaseCall[2].value, 450);
     assert.equal(purchaseCall[2].currency, 'EGP');
     assert.deepEqual(purchaseCall[2].content_ids, ['prod_mist', 'prod_shampoo', 'prod_oil']);
-    assert.equal(purchaseCall[3].eventID, 'DNY-998877', 'eventID must match transaction_id for Conversions API deduplication');
+    assert.equal(purchaseCall[3].eventID, 'DNY-998877');
 
-    // Second fire with same invoiceCode must be deduplicated
-    const secondFire = mockWindow.DandyMeta.trackPurchase(validOrder);
-    assert.equal(secondFire, false, 'Duplicate purchase call MUST be blocked by sessionStorage');
+    // Deduplicated repeat call
+    assert.equal(h.window.DandyMeta.trackPurchase(validOrder), false);
   });
 
-  await t.test('7. Purchase event survives sessionStorage SecurityError (Private Browsing / Blocked Storage)', () => {
-    sessionBlocked = true;
-    const anotherOrder = {
-      invoiceCode: 'DNY-PRIV-123',
-      totalAmount: 300,
-      products: [{ id: 'p_serum', quantity: 1, price: 300 }]
-    };
-
-    assert.doesNotThrow(() => {
-      const fired = mockWindow.DandyMeta.trackPurchase(anotherOrder);
-      assert.equal(fired, true, 'Must execute safely and fire event without crashing');
+  await t.test('7. Browser SecurityError on localStorage and sessionStorage does not break tracking', () => {
+    const h = createPixelHarness({
+      pathname: '/invoice',
+      throwLocalStorage: true,
+      throwSessionStorage: true,
     });
-    sessionBlocked = false;
+
+    assert.equal(h.window.DandyMeta.isInitialized(), true);
+    assert.doesNotThrow(() => {
+      const fired = h.window.DandyMeta.trackPurchase({
+        invoiceCode: 'DNY-PRIV-123',
+        totalAmount: 300,
+        products: [{ id: 'p_serum', quantity: 1, price: 300 }],
+      });
+      assert.equal(fired, true);
+    });
   });
 });
