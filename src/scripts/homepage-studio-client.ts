@@ -16,20 +16,43 @@ import {
   resolveProductCardViewModel,
 } from './product-card';
 import {
+  DEFAULT_LOGO_URL,
+  resolveEffectiveCompactLogoUrl,
+  resolveEffectiveLogoAlt,
+  sanitizeSiteBrandingLogo,
+} from '../utils/site-branding';
+import {
   DEFAULT_HERO_SLIDE,
   DEFAULT_HERO_SLIDE_EN,
   DEFAULT_PROMO_BANNER,
+  buildHeroStyleVars,
+  getHeroZoomScaleCss,
   localizeInternalStoreHref,
   mergeStudioPreviewState,
+  resolveBentoConfig,
+  resolveBotanicalConfig,
   resolveBlogSectionMeta,
   resolveCategoriesForShowcase,
   resolveCategoriesSectionMeta,
   resolveDynamicProductSection,
+  resolveEffectiveMobileTemplate,
+  resolveEffectiveSlideTemplate,
+  resolveHeroCarousel,
+  resolveHeroCtaColor,
+  resolveHeroCtaVariant,
   resolveHeroMeta,
+  resolveHeroMobileTemplate,
+  resolveHeroPresentation,
   resolveHeroSlides,
+  resolveHeroTemplate,
+  resolveMobilePresentation,
+  resolveOptionalHeroMobileTemplate,
+  resolveOptionalHeroTemplate,
   resolveOrderedHomepageEntries,
   resolvePromoBanner,
   resolveReviewsSectionMeta,
+  sanitizeHeroHighlights,
+  sanitizeHeroInfoItems,
   resolveTrustItems,
   resolveTrustSectionMeta,
   resolveVideoMedia,
@@ -95,6 +118,8 @@ const SECTION_LABELS_EN: Record<string, string> = {
 };
 
 let heroTimer: number | null = null;
+let heroPausedByHover = false;
+let heroPausedByFocus = false;
 let currentHeroIndex = 0;
 let currentMode: 'edit' | 'preview' = 'edit';
 let activeSelectedSectionId = 'hero';
@@ -120,6 +145,189 @@ function clearHeroTimer(): void {
   }
 }
 
+interface CollageExtraMeta {
+  alt2?: string;
+  alt3?: string;
+  fit2?: string;
+  fit3?: string;
+  fx2?: string;
+  fy2?: string;
+  fx3?: string;
+  fy3?: string;
+  scale2?: string;
+  scale3?: string;
+}
+
+function clampCollageNumber(raw: string | undefined, min: number, max: number, fallback: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function renderCollageExtras(
+  heroSection: Element,
+  img2: string,
+  img3: string,
+  altText: string,
+  activeTemplate: string,
+  meta?: CollageExtraMeta
+): void {
+  const extras = heroSection.querySelector<HTMLElement>('[data-hero-collage-extras]');
+  if (!extras) return;
+  const supportsCollage =
+    activeTemplate === 'editorial-collage' || activeTemplate === 'premium-bento-campaign';
+
+  const items = [
+    img2
+      ? {
+          src: img2,
+          fallback: '/assets/images/hero/hero-2.jpg',
+          alt: (meta?.alt2 || '').trim() || altText,
+          fit: meta?.fit2 === 'contain' ? 'contain' : 'cover',
+          fx: clampCollageNumber(meta?.fx2, 0, 100, 50),
+          fy: clampCollageNumber(meta?.fy2, 0, 100, 50),
+          scale: clampCollageNumber(meta?.scale2, 75, 135, 100),
+        }
+      : null,
+    img3
+      ? {
+          src: img3,
+          fallback: '/assets/images/hero/hero-3.jpg',
+          alt: (meta?.alt3 || '').trim() || altText,
+          fit: meta?.fit3 === 'contain' ? 'contain' : 'cover',
+          fx: clampCollageNumber(meta?.fx3, 0, 100, 50),
+          fy: clampCollageNumber(meta?.fy3, 0, 100, 50),
+          scale: clampCollageNumber(meta?.scale3, 75, 135, 100),
+        }
+      : null,
+  ].filter(
+    (
+      x
+    ): x is {
+      src: string;
+      fallback: string;
+      alt: string;
+      fit: string;
+      fx: number;
+      fy: number;
+      scale: number;
+    } => Boolean(x)
+  );
+
+  if (items.length === 0 || !supportsCollage) {
+    extras.setAttribute('hidden', '');
+    extras.innerHTML = '';
+    heroSection.removeAttribute('data-has-collage');
+    heroSection.removeAttribute('data-collage-count');
+    return;
+  }
+
+  heroSection.setAttribute('data-has-collage', 'true');
+  heroSection.setAttribute('data-collage-count', String(items.length));
+  extras.removeAttribute('hidden');
+  extras.innerHTML = items
+    .map(
+      (item, idx) => `
+        <figure class="dandy-hero-collage-item" data-collage-slot="${idx + 2}" style="--ci-fit:${item.fit};--ci-pos:${item.fx}% ${item.fy}%;--ci-scale:${(item.scale / 100).toFixed(2)};">
+          <img
+            src="${escapeHtml(item.src)}"
+            alt="${escapeHtml(item.alt)}"
+            width="640"
+            height="480"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+            onerror="this.onerror=null;this.src='${item.fallback}';"
+          />
+        </figure>
+      `
+    )
+    .join('');
+}
+
+function renderHeroInfoRail(
+  heroSection: Element,
+  rawJson: string,
+  activeTemplate: string
+): void {
+  const railEl = heroSection.querySelector<HTMLElement>('[data-hero-info-rail]');
+  if (!railEl) return;
+  const enabled = heroSection.getAttribute('data-bot-rail') === 'on';
+  if (activeTemplate !== 'botanical-product-editorial' || !enabled || !rawJson) {
+    railEl.setAttribute('hidden', '');
+    railEl.innerHTML = '';
+    heroSection.removeAttribute('data-has-info-rail');
+    return;
+  }
+  let parsed: unknown = [];
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    parsed = [];
+  }
+  const items = sanitizeHeroInfoItems(parsed);
+  if (items.length === 0) {
+    railEl.setAttribute('hidden', '');
+    railEl.innerHTML = '';
+    heroSection.removeAttribute('data-has-info-rail');
+    return;
+  }
+  heroSection.setAttribute('data-has-info-rail', 'true');
+  railEl.removeAttribute('hidden');
+  railEl.innerHTML = items
+    .map(
+      (item) => `
+        <div class="dandy-hero-info-item">
+          <dt class="dandy-hero-info-label">${escapeHtml(item.label)}</dt>
+          <dd class="dandy-hero-info-value">${escapeHtml(item.value)}</dd>
+        </div>
+      `
+    )
+    .join('');
+}
+
+function renderHeroHighlights(
+  heroSection: Element,
+  rawJson: string,
+  activeTemplate: string
+): void {
+  const hlEl = heroSection.querySelector<HTMLElement>('[data-hero-highlights]');
+  if (!hlEl) return;
+  const enabled = heroSection.getAttribute('data-bento-highlights') === 'on';
+  if (activeTemplate !== 'premium-bento-campaign' || !enabled || !rawJson) {
+    hlEl.setAttribute('hidden', '');
+    hlEl.innerHTML = '';
+    heroSection.removeAttribute('data-has-highlights');
+    return;
+  }
+  let parsed: unknown = [];
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    parsed = [];
+  }
+  const items = sanitizeHeroHighlights(parsed);
+  if (items.length === 0) {
+    hlEl.setAttribute('hidden', '');
+    hlEl.innerHTML = '';
+    heroSection.removeAttribute('data-has-highlights');
+    return;
+  }
+  heroSection.setAttribute('data-has-highlights', 'true');
+  hlEl.removeAttribute('hidden');
+  hlEl.innerHTML = items
+    .map(
+      (item) => `
+        <div class="dandy-hero-highlight-item">
+          <span class="dandy-hero-highlight-value">${escapeHtml(item.value)}</span>
+          <span class="dandy-hero-highlight-label">${escapeHtml(item.label)}</span>
+          ${item.description ? `<span class="dandy-hero-highlight-desc">${escapeHtml(item.description)}</span>` : ''}
+        </div>
+      `
+    )
+    .join('');
+}
+
 function applyHeroSlideActive(carousel: HTMLElement, nextIndex: number): void {
   const slides = Array.from(carousel.querySelectorAll<HTMLElement>('[data-hero-slide]'));
   const dots = Array.from(carousel.querySelectorAll<HTMLElement>('[data-hero-dot]'));
@@ -141,24 +349,184 @@ function applyHeroSlideActive(carousel: HTMLElement, nextIndex: number): void {
     dotEl.setAttribute('aria-selected', isActive ? 'true' : 'false');
   });
 
-  // Sync hero copy & primary CTA if slide declares copy
+  // Sync hero copy, CTAs, badge, eyebrow, collage extras, and per-slide template override
   const activeSlideEl = slides[safeIndex];
-  const heroSection = carousel.closest('[data-studio-section="hero"]');
+  const heroSection = carousel.closest<HTMLElement>('[data-studio-section="hero"]');
   if (heroSection && activeSlideEl) {
     const nextTitle = activeSlideEl.getAttribute('data-title');
     const nextSub = activeSlideEl.getAttribute('data-subtitle');
+    const nextEyebrow = activeSlideEl.getAttribute('data-eyebrow') || '';
+    const nextBadge = activeSlideEl.getAttribute('data-badge') || '';
     const nextBtn = activeSlideEl.getAttribute('data-button-text');
     const nextLink = activeSlideEl.getAttribute('data-link');
+    const nextSecLabel = activeSlideEl.getAttribute('data-secondary-label') || '';
+    const nextSecHref = activeSlideEl.getAttribute('data-secondary-href') || '';
+    const slideCustomTpl = resolveOptionalHeroTemplate(
+      activeSlideEl.getAttribute('data-custom-template')
+    );
+    const globalTpl = resolveHeroTemplate(heroSection.getAttribute('data-hero-global-template'));
+    const nextTemplate = slideCustomTpl || globalTpl;
+    const prevTemplate = heroSection.getAttribute('data-hero-template') || '';
 
+    if (prevTemplate !== nextTemplate) {
+      heroSection.setAttribute('data-hero-template', nextTemplate);
+      window.requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+
+    const slideCustomMobTpl = resolveOptionalHeroMobileTemplate(
+      activeSlideEl.getAttribute('data-custom-mobile-template')
+    );
+    const globalMobTpl = resolveHeroMobileTemplate(
+      heroSection.getAttribute('data-hero-mobile-global-template')
+    );
+    const nextMobTpl = slideCustomMobTpl || globalMobTpl;
+    const prevMobTpl = heroSection.getAttribute('data-hero-mobile-template') || '';
+    if (prevMobTpl !== nextMobTpl) {
+      heroSection.setAttribute('data-hero-mobile-template', nextMobTpl);
+      window.requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+
+    const slideObjectFit = activeSlideEl.getAttribute('data-object-fit') || '';
+    const globalObjectFit = heroSection.getAttribute('data-hero-global-object-fit') || '';
+    if (slideObjectFit === 'cover' || slideObjectFit === 'contain') {
+      heroSection.setAttribute('data-hero-object-fit', slideObjectFit);
+    } else if (globalObjectFit === 'cover' || globalObjectFit === 'contain') {
+      heroSection.setAttribute('data-hero-object-fit', globalObjectFit);
+    }
+
+    const badgeEl = heroSection.querySelector<HTMLElement>('[data-hero-badge]');
+    const kickerEl = heroSection.querySelector<HTMLElement>('[data-hero-kicker]');
     const titleEl = heroSection.querySelector<HTMLElement>('[data-hero-title]');
     const subEl = heroSection.querySelector<HTMLElement>('[data-hero-subtitle]');
+    const actionsEl = heroSection.querySelector<HTMLElement>('[data-hero-actions], .dandy-hero-actions');
     const ctaEl = heroSection.querySelector<HTMLAnchorElement>('[data-hero-cta]');
     const ctaLabelEl = heroSection.querySelector<HTMLElement>('[data-hero-cta-label]');
+    const secCtaEl = heroSection.querySelector<HTMLAnchorElement>('[data-hero-secondary-cta]');
+    const secCtaLabelEl = heroSection.querySelector<HTMLElement>('[data-hero-secondary-label]');
 
-    if (titleEl && nextTitle) titleEl.textContent = nextTitle;
-    if (subEl && nextSub) subEl.textContent = nextSub;
+    const showPrimaryAttr = activeSlideEl.getAttribute('data-show-primary-cta');
+    const primaryVariant = resolveHeroCtaVariant(
+      activeSlideEl.getAttribute('data-primary-cta-variant'),
+      'filled'
+    );
+    const primaryColor = resolveHeroCtaColor(
+      activeSlideEl.getAttribute('data-primary-cta-color'),
+      'deep-rose'
+    );
+    const showSecondaryAttr = activeSlideEl.getAttribute('data-show-secondary-cta');
+    const secondaryVariant = resolveHeroCtaVariant(
+      activeSlideEl.getAttribute('data-secondary-cta-variant'),
+      'outline'
+    );
+    const secondaryColor = resolveHeroCtaColor(
+      activeSlideEl.getAttribute('data-secondary-cta-color'),
+      'deep-rose'
+    );
+
+    if (badgeEl) {
+      if (nextBadge) {
+        badgeEl.textContent = nextBadge;
+        badgeEl.removeAttribute('hidden');
+      } else {
+        badgeEl.textContent = '';
+        badgeEl.setAttribute('hidden', '');
+      }
+    }
+    const nextMobTitle = activeSlideEl.getAttribute('data-mobile-title') || '';
+    const nextMobSub = activeSlideEl.getAttribute('data-mobile-subtitle') || '';
+    const nextMobEyebrow = activeSlideEl.getAttribute('data-mobile-eyebrow') || '';
+
+    if (kickerEl) {
+      const defKicker = kickerEl.getAttribute('data-default-kicker') || '';
+      const kDesk = kickerEl.querySelector<HTMLElement>('[data-hero-kicker-desktop]');
+      const kMob = kickerEl.querySelector<HTMLElement>('[data-hero-kicker-mobile]');
+      if (kDesk) kDesk.textContent = nextEyebrow || defKicker;
+      else kickerEl.textContent = nextEyebrow || defKicker;
+      if (kMob) kMob.textContent = nextMobEyebrow;
+      if (nextMobEyebrow) heroSection.setAttribute('data-has-mob-eyebrow', 'true');
+      else heroSection.removeAttribute('data-has-mob-eyebrow');
+    }
+    if (titleEl && nextTitle) {
+      const tDesk = titleEl.querySelector<HTMLElement>('[data-hero-title-desktop]');
+      const tMob = titleEl.querySelector<HTMLElement>('[data-hero-title-mobile]');
+      if (tDesk) tDesk.textContent = nextTitle;
+      else titleEl.textContent = nextTitle;
+      if (tMob) tMob.textContent = nextMobTitle;
+      if (nextMobTitle) heroSection.setAttribute('data-has-mob-title', 'true');
+      else heroSection.removeAttribute('data-has-mob-title');
+    }
+    if (subEl && nextSub) {
+      const sDesk = subEl.querySelector<HTMLElement>('[data-hero-subtitle-desktop]');
+      const sMob = subEl.querySelector<HTMLElement>('[data-hero-subtitle-mobile]');
+      if (sDesk) sDesk.textContent = nextSub;
+      else subEl.textContent = nextSub;
+      if (sMob) sMob.textContent = nextMobSub;
+      if (nextMobSub) heroSection.setAttribute('data-has-mob-subtitle', 'true');
+      else heroSection.removeAttribute('data-has-mob-subtitle');
+    }
+
+    const resolvedPrimaryText = (nextBtn || ctaLabelEl?.textContent || '').trim();
+    const isPrimaryVisible = showPrimaryAttr !== 'false' && Boolean(resolvedPrimaryText);
     if (ctaLabelEl && nextBtn) ctaLabelEl.textContent = nextBtn;
-    if (ctaEl && nextLink) ctaEl.setAttribute('href', nextLink);
+    if (ctaEl) {
+      if (nextLink) ctaEl.setAttribute('href', nextLink);
+      ctaEl.setAttribute('data-cta-variant', primaryVariant);
+      ctaEl.setAttribute('data-cta-color', primaryColor);
+      if (isPrimaryVisible) ctaEl.removeAttribute('hidden');
+      else ctaEl.setAttribute('hidden', '');
+    }
+
+    const defSecLabel = secCtaEl?.getAttribute('data-default-label') || '';
+    const defSecHref = secCtaEl?.getAttribute('data-default-href') || '/about-us';
+    const resolvedSecLabel = (nextSecLabel || defSecLabel).trim();
+    const isSecondaryVisible = showSecondaryAttr !== 'false' && Boolean(resolvedSecLabel);
+    if (secCtaEl && secCtaLabelEl) {
+      secCtaLabelEl.textContent = resolvedSecLabel;
+      secCtaEl.setAttribute('href', nextSecHref || defSecHref);
+      secCtaEl.setAttribute('data-cta-variant', secondaryVariant);
+      secCtaEl.setAttribute('data-cta-color', secondaryColor);
+      if (isSecondaryVisible) secCtaEl.removeAttribute('hidden');
+      else secCtaEl.setAttribute('hidden', '');
+    }
+
+    if (actionsEl) {
+      if (isPrimaryVisible || isSecondaryVisible) actionsEl.removeAttribute('hidden');
+      else actionsEl.setAttribute('hidden', '');
+    }
+
+    renderCollageExtras(
+      heroSection,
+      activeSlideEl.getAttribute('data-collage-2') || '',
+      activeSlideEl.getAttribute('data-collage-3') || '',
+      nextTitle || '',
+      nextTemplate,
+      {
+        alt2: activeSlideEl.getAttribute('data-collage-2-alt') || '',
+        alt3: activeSlideEl.getAttribute('data-collage-3-alt') || '',
+        fit2: activeSlideEl.getAttribute('data-collage-2-fit') || '',
+        fit3: activeSlideEl.getAttribute('data-collage-3-fit') || '',
+        fx2: activeSlideEl.getAttribute('data-collage-2-fx') || '',
+        fy2: activeSlideEl.getAttribute('data-collage-2-fy') || '',
+        fx3: activeSlideEl.getAttribute('data-collage-3-fx') || '',
+        fy3: activeSlideEl.getAttribute('data-collage-3-fy') || '',
+        scale2: activeSlideEl.getAttribute('data-collage-2-scale') || '',
+        scale3: activeSlideEl.getAttribute('data-collage-3-scale') || '',
+      }
+    );
+    renderHeroInfoRail(
+      heroSection,
+      activeSlideEl.getAttribute('data-info-items') || '',
+      nextTemplate
+    );
+    renderHeroHighlights(
+      heroSection,
+      activeSlideEl.getAttribute('data-highlights') || '',
+      nextTemplate
+    );
   }
 }
 
@@ -169,13 +537,22 @@ function scheduleHeroRotation(): void {
   const slides = carousel.querySelectorAll<HTMLElement>('[data-hero-slide]');
   if (slides.length <= 1) return;
 
+  if (carousel.getAttribute('data-autoplay') === 'false') return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (heroPausedByHover && carousel.getAttribute('data-pause-hover') !== 'false') return;
+  if (heroPausedByFocus && carousel.getAttribute('data-pause-focus') !== 'false') return;
+
   const prefersReduced =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (prefersReduced) return;
 
   const activeSlide = slides[currentHeroIndex] || slides[0];
-  const durationSec = Math.max(2, Math.min(60, Number(activeSlide?.getAttribute('data-duration')) || 5));
+  const fallbackDur = Number(carousel.getAttribute('data-default-duration')) || 5;
+  const durationSec = Math.max(
+    2,
+    Math.min(60, Number(activeSlide?.getAttribute('data-duration')) || fallbackDur)
+  );
 
   heroTimer = window.setTimeout(() => {
     applyHeroSlideActive(carousel, currentHeroIndex + 1);
@@ -210,6 +587,59 @@ function initHeroControls(): void {
         }
       }
     }
+  });
+
+  // Pause on hover / focus (respecting carousel config flags)
+  document.addEventListener('mouseenter', (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.matches && target.matches('[data-hero-carousel]')) {
+      heroPausedByHover = true;
+      clearHeroTimer();
+    }
+  }, true);
+
+  document.addEventListener('mouseleave', (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.matches && target.matches('[data-hero-carousel]')) {
+      heroPausedByHover = false;
+      scheduleHeroRotation();
+    }
+  }, true);
+
+  document.addEventListener('focusin', (event: FocusEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-hero-carousel]')) {
+      heroPausedByFocus = true;
+      clearHeroTimer();
+    }
+  });
+
+  document.addEventListener('focusout', (event: FocusEvent) => {
+    const next = event.relatedTarget as HTMLElement | null;
+    if (!next?.closest('[data-hero-carousel]')) {
+      heroPausedByFocus = false;
+      scheduleHeroRotation();
+    }
+  });
+
+  // Keyboard arrow navigation (RTL-aware)
+  document.addEventListener('keydown', (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    const carousel = target?.closest<HTMLElement>('[data-hero-carousel]');
+    if (!carousel) return;
+    if (carousel.getAttribute('data-keyboard-nav') === 'false') return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const slides = carousel.querySelectorAll<HTMLElement>('[data-hero-slide]');
+    if (slides.length <= 1) return;
+
+    event.preventDefault();
+    const isRtl = document.documentElement.getAttribute('dir') === 'rtl';
+    const step =
+      event.key === 'ArrowRight'
+        ? isRtl ? -1 : 1
+        : isRtl ? 1 : -1;
+    applyHeroSlideActive(carousel, currentHeroIndex + step);
+    scheduleHeroRotation();
   });
 
   let touchStartX = 0;
@@ -257,6 +687,11 @@ function initHeroControls(): void {
     },
     { passive: true }
   );
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearHeroTimer();
+    else scheduleHeroRotation();
+  });
 
   scheduleHeroRotation();
 }
@@ -359,42 +794,217 @@ function renderProductCardHtml(
   `;
 }
 
+function setOptionalAttr(el: Element, name: string, val?: string): void {
+  if (val) el.setAttribute(name, val);
+  else el.removeAttribute(name);
+}
+
 function updateHeroDom(state: HomepageStudioState): void {
   const heroSec = document.querySelector<HTMLElement>('[data-studio-section="hero"]');
   if (!heroSec) return;
 
   const locale = getRuntimeLocale();
   const isEn = locale === 'en';
-  const slides = resolveHeroSlides(state.hero, locale);
+  const slides = resolveHeroSlides(state.hero, locale, { includeHidden: true });
   const heroMeta = resolveHeroMeta(state.heroMeta, locale);
-  const first = slides[0];
+  const targetIndex =
+    typeof state.previewSlideIndex === 'number' && slides.length > 0
+      ? Math.max(0, Math.min(slides.length - 1, state.previewSlideIndex))
+      : 0;
+  const activeSlide = slides[targetIndex] || slides[0];
   const fallbackSlideImg = (isEn ? DEFAULT_HERO_SLIDE_EN : DEFAULT_HERO_SLIDE).desktopImage;
   const carousel = heroSec.querySelector<HTMLElement>('[data-hero-carousel]');
   const slidesContainer = heroSec.querySelector<HTMLElement>('[data-hero-slides]');
   const dotsContainer = heroSec.querySelector<HTMLElement>('[data-hero-dots]');
   const controlsContainer = heroSec.querySelector<HTMLElement>('[data-hero-controls]');
+  const prevBtn = heroSec.querySelector<HTMLElement>('[data-hero-prev]');
+  const nextBtn = heroSec.querySelector<HTMLElement>('[data-hero-next]');
+
+  const prevTemplate = heroSec.getAttribute('data-hero-template') || '';
+  const globalTemplate = resolveHeroTemplate(state.heroTemplate);
+  const effectiveTemplate = resolveEffectiveSlideTemplate(activeSlide, globalTemplate);
+  const resolvedPres = resolveHeroPresentation(state.heroPresentation, effectiveTemplate);
+  const resolvedCarousel = resolveHeroCarousel(state.heroCarousel);
+
+  heroSec.setAttribute('data-hero-global-template', globalTemplate);
+  heroSec.setAttribute('data-hero-template', effectiveTemplate);
+  heroSec.setAttribute('data-hero-text-align', resolvedPres.textAlign);
+  heroSec.setAttribute('data-hero-copy-pos', resolvedPres.copyPosition);
+  heroSec.setAttribute('data-hero-vpos', resolvedPres.verticalPos);
+  heroSec.setAttribute('data-hero-gap', resolvedPres.gapPreset);
+  heroSec.setAttribute('data-hero-padding', resolvedPres.paddingPreset);
+  heroSec.setAttribute('data-hero-dir', resolvedPres.direction);
+  heroSec.setAttribute('data-hero-ratio', resolvedPres.visualRatio);
+  heroSec.setAttribute('data-hero-object-fit', activeSlide.objectFit || resolvedPres.objectFit);
+  heroSec.setAttribute('data-hero-global-object-fit', resolvedPres.objectFit);
+  heroSec.setAttribute('data-hero-heading-size', resolvedPres.headingSize);
+  heroSec.setAttribute('data-hero-subtitle-size', resolvedPres.subtitleSize);
+  heroSec.setAttribute('data-hero-heading-weight', resolvedPres.headingWeight);
+  heroSec.setAttribute('data-hero-bg', resolvedPres.bgPreset);
+  heroSec.setAttribute('data-hero-gradient', resolvedPres.bgGradient);
+  heroSec.setAttribute('data-hero-text-color', resolvedPres.textColor);
+  heroSec.setAttribute('data-hero-radius', resolvedPres.radiusPreset);
+  heroSec.setAttribute('data-hero-shadow', resolvedPres.shadowPreset);
+  heroSec.setAttribute('data-hero-overlay-pos', resolvedPres.overlayPos);
+  heroSec.setAttribute('data-hero-transition', resolvedCarousel.transition);
+
+  const botCfg = resolveBotanicalConfig(resolvedPres.botanical);
+  heroSec.setAttribute('data-bot-shape', botCfg.backdropShape);
+  heroSec.setAttribute('data-bot-color', botCfg.backdropColor);
+  heroSec.setAttribute('data-bot-density', botCfg.density);
+  heroSec.setAttribute('data-bot-deco', botCfg.showDecorations ? 'on' : 'off');
+  heroSec.setAttribute('data-bot-dew', botCfg.showDewAccents ? 'on' : 'off');
+  heroSec.setAttribute('data-bot-shadow', botCfg.showShadow ? botCfg.shadowIntensity : 'off');
+  heroSec.setAttribute('data-bot-rail', botCfg.showInfoRail ? 'on' : 'off');
+
+  const benCfg = resolveBentoConfig(resolvedPres.bento);
+  heroSec.setAttribute('data-bento-layout', benCfg.layout);
+  heroSec.setAttribute('data-bento-img-shape', benCfg.imageShape);
+  heroSec.setAttribute('data-bento-shapes', benCfg.showShapes ? benCfg.shapeStyle : 'off');
+  heroSec.setAttribute('data-bento-shape-color', benCfg.shapeColor);
+  heroSec.setAttribute('data-bento-spacing', benCfg.spacing);
+  heroSec.setAttribute('data-bento-overlap', benCfg.overlap);
+  heroSec.setAttribute('data-bento-mobile-order', benCfg.mobileOrder);
+  heroSec.setAttribute('data-bento-highlights', benCfg.showHighlights ? 'on' : 'off');
+
+  const globalMobTemplate = resolveHeroMobileTemplate(state.mobileHeroTemplate);
+  const effectiveMobTemplate = resolveEffectiveMobileTemplate(activeSlide, globalMobTemplate);
+  const mobPres = resolveMobilePresentation(state.mobilePresentation, effectiveMobTemplate);
+  heroSec.setAttribute('data-hero-mobile-global-template', globalMobTemplate);
+  heroSec.setAttribute('data-hero-mobile-template', effectiveMobTemplate);
+  heroSec.setAttribute('data-mob-density', mobPres.density);
+  heroSec.setAttribute('data-mob-fit', mobPres.objectFit);
+  heroSec.setAttribute('data-mob-zoom', mobPres.imageZoom);
+  heroSec.setAttribute('data-mob-height', mobPres.imageHeight);
+  heroSec.setAttribute('data-mob-img-pos', mobPres.imagePosition);
+  heroSec.setAttribute('data-mob-show-desc', mobPres.showDescription ? 'on' : 'off');
+  heroSec.setAttribute('data-mob-show-badge', mobPres.showBadge ? 'on' : 'off');
+  heroSec.setAttribute('data-mob-show-deco', mobPres.showDecorations ? 'on' : 'off');
+  heroSec.setAttribute(
+    'data-mob-primary-cta',
+    mobPres.showPrimaryCta === false ? 'false' : mobPres.showPrimaryCta === true ? 'true' : 'auto'
+  );
+  heroSec.setAttribute(
+    'data-mob-secondary-cta',
+    mobPres.showSecondaryCta === false ? 'false' : mobPres.showSecondaryCta === true ? 'true' : 'auto'
+  );
+  heroSec.setAttribute('data-mob-cta-layout', mobPres.ctaLayout);
+  heroSec.setAttribute('data-mob-cta-align', mobPres.ctaAlign);
+  heroSec.setAttribute('data-mob-arrows', mobPres.showCarouselArrows ? 'on' : 'off');
+  heroSec.setAttribute('data-mob-dots', mobPres.showCarouselDots ? 'on' : 'off');
+
+  const rM = resolvedPres.responsive?.mobile;
+  const rT = resolvedPres.responsive?.tablet;
+  const rD = resolvedPres.responsive?.desktop;
+  setOptionalAttr(heroSec, 'data-hero-m-align', rM?.textAlign);
+  setOptionalAttr(heroSec, 'data-hero-m-pos', rM?.copyPosition);
+  setOptionalAttr(heroSec, 'data-hero-m-hsize', rM?.headingSize);
+  setOptionalAttr(heroSec, 'data-hero-m-order', rM?.stackOrder);
+  setOptionalAttr(heroSec, 'data-hero-m-pad', rM?.paddingPreset);
+  setOptionalAttr(heroSec, 'data-hero-t-align', rT?.textAlign);
+  setOptionalAttr(heroSec, 'data-hero-t-pos', rT?.copyPosition);
+  setOptionalAttr(heroSec, 'data-hero-t-hsize', rT?.headingSize);
+  setOptionalAttr(heroSec, 'data-hero-t-order', rT?.stackOrder);
+  setOptionalAttr(heroSec, 'data-hero-t-pad', rT?.paddingPreset);
+  setOptionalAttr(heroSec, 'data-hero-d-align', rD?.textAlign);
+  setOptionalAttr(heroSec, 'data-hero-d-pos', rD?.copyPosition);
+  setOptionalAttr(heroSec, 'data-hero-d-hsize', rD?.headingSize);
+  setOptionalAttr(heroSec, 'data-hero-d-pad', rD?.paddingPreset);
+
+  heroSec.style.removeProperty('--dandy-hero-content-max-w-m');
+  heroSec.style.removeProperty('--dandy-hero-content-max-w-t');
+  heroSec.style.removeProperty('--dandy-hero-content-max-w-d');
+  const varsStr = buildHeroStyleVars(resolvedPres, activeSlide);
+  varsStr.split(';').forEach((pair) => {
+    const idx = pair.indexOf(':');
+    if (idx > 0) {
+      heroSec.style.setProperty(pair.slice(0, idx).trim(), pair.slice(idx + 1).trim());
+    }
+  });
+
+  if (prevTemplate !== effectiveTemplate) {
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
 
   const kickerEl = heroSec.querySelector<HTMLElement>('[data-hero-kicker]');
   const secCtaEl = heroSec.querySelector<HTMLAnchorElement>('[data-hero-secondary-cta]');
   const secCtaLabelEl = heroSec.querySelector<HTMLElement>('[data-hero-secondary-label]');
-  if (kickerEl) kickerEl.textContent = heroMeta.kicker;
-  if (secCtaLabelEl) secCtaLabelEl.textContent = heroMeta.secondaryCtaLabel;
-  if (secCtaEl) secCtaEl.setAttribute('href', heroMeta.secondaryCtaHref);
+  if (kickerEl) {
+    kickerEl.setAttribute('data-default-kicker', heroMeta.kicker);
+    const kDesk = kickerEl.querySelector<HTMLElement>('[data-hero-kicker-desktop]');
+    if (kDesk) kDesk.textContent = activeSlide.eyebrow || heroMeta.kicker;
+    else kickerEl.textContent = activeSlide.eyebrow || heroMeta.kicker;
+  }
+  if (secCtaEl && secCtaLabelEl) {
+    secCtaEl.setAttribute('data-default-label', heroMeta.secondaryCtaLabel);
+    secCtaEl.setAttribute('data-default-href', heroMeta.secondaryCtaHref);
+    secCtaLabelEl.textContent = activeSlide.secondaryCtaLabel || heroMeta.secondaryCtaLabel;
+    secCtaEl.setAttribute('href', activeSlide.secondaryCtaHref || heroMeta.secondaryCtaHref);
+  }
 
   if (slidesContainer) {
     slidesContainer.innerHTML = slides
       .map((slide, idx) => {
         const hasMobileSource = Boolean(slide.mobileImage && slide.mobileImage !== slide.desktopImage);
+        const slideFocal =
+          typeof slide.focalPointX === 'number' && typeof slide.focalPointY === 'number'
+            ? `${slide.focalPointX}% ${slide.focalPointY}%`
+            : '';
+        const slideMobFocal =
+          typeof slide.mobileFocalPointX === 'number' && typeof slide.mobileFocalPointY === 'number'
+            ? `${slide.mobileFocalPointX}% ${slide.mobileFocalPointY}%`
+            : '';
+        const slideZoom = slide.zoom ? getHeroZoomScaleCss(slide.zoom) : '';
+        const frameStyle = [
+          slideFocal ? `--slide-focal:${slideFocal}` : '',
+          slideMobFocal ? `--slide-focal-m:${slideMobFocal}` : '',
+          slideZoom ? `--slide-zoom:${slideZoom}` : '',
+        ]
+          .filter(Boolean)
+          .join(';');
         return `
           <figure
-            class="dandy-hero-frame${idx === 0 ? ' is-active' : ''}"
+            class="dandy-hero-frame${idx === targetIndex ? ' is-active' : ''}${slide.hidden ? ' is-slide-hidden' : ''}"
             data-hero-slide="${idx}"
             data-duration="${slide.durationSeconds}"
             data-title="${escapeHtml(slide.title)}"
             data-subtitle="${escapeHtml(slide.subtitle)}"
+            data-eyebrow="${escapeHtml(slide.eyebrow || '')}"
+            data-badge="${escapeHtml(slide.badge || '')}"
             data-button-text="${escapeHtml(slide.buttonText)}"
             data-link="${escapeHtml(slide.link)}"
-            aria-hidden="${idx === 0 ? 'false' : 'true'}"
+            data-show-primary-cta="${slide.showPrimaryCta === false ? 'false' : slide.showPrimaryCta === true ? 'true' : ''}"
+            data-primary-cta-variant="${escapeHtml(resolveHeroCtaVariant(slide.primaryCtaVariant, 'filled'))}"
+            data-primary-cta-color="${escapeHtml(resolveHeroCtaColor(slide.primaryCtaColor, 'deep-rose'))}"
+            data-secondary-label="${escapeHtml(slide.secondaryCtaLabel || '')}"
+            data-secondary-href="${escapeHtml(slide.secondaryCtaHref || '')}"
+            data-show-secondary-cta="${slide.showSecondaryCta === false ? 'false' : slide.showSecondaryCta === true ? 'true' : ''}"
+            data-secondary-cta-variant="${escapeHtml(resolveHeroCtaVariant(slide.secondaryCtaVariant, 'outline'))}"
+            data-secondary-cta-color="${escapeHtml(resolveHeroCtaColor(slide.secondaryCtaColor, 'deep-rose'))}"
+            data-custom-template="${escapeHtml(slide.customTemplate || '')}"
+            data-custom-mobile-template="${escapeHtml(slide.customMobileTemplate || '')}"
+            data-mobile-title="${escapeHtml(slide.mobileTitle || '')}"
+            data-mobile-subtitle="${escapeHtml(slide.mobileSubtitle || '')}"
+            data-mobile-eyebrow="${escapeHtml(slide.mobileEyebrow || '')}"
+            data-object-fit="${escapeHtml(slide.objectFit || '')}"
+            data-collage-2="${escapeHtml(slide.collageImage2 || '')}"
+            data-collage-3="${escapeHtml(slide.collageImage3 || '')}"
+            data-collage-2-alt="${escapeHtml(slide.collageImage2Alt || '')}"
+            data-collage-3-alt="${escapeHtml(slide.collageImage3Alt || '')}"
+            data-collage-2-fit="${escapeHtml(slide.collageImage2Fit || '')}"
+            data-collage-3-fit="${escapeHtml(slide.collageImage3Fit || '')}"
+            data-collage-2-fx="${slide.collageImage2FocalX ?? ''}"
+            data-collage-2-fy="${slide.collageImage2FocalY ?? ''}"
+            data-collage-3-fx="${slide.collageImage3FocalX ?? ''}"
+            data-collage-3-fy="${slide.collageImage3FocalY ?? ''}"
+            data-collage-2-scale="${slide.collageImage2Scale ?? ''}"
+            data-collage-3-scale="${slide.collageImage3Scale ?? ''}"
+            data-info-items="${escapeHtml(slide.infoItems?.length ? JSON.stringify(slide.infoItems) : '')}"
+            data-highlights="${escapeHtml(slide.highlights?.length ? JSON.stringify(slide.highlights) : '')}"
+            ${frameStyle ? `style="${escapeHtml(frameStyle)}"` : ''}
+            aria-hidden="${idx === targetIndex ? 'false' : 'true'}"
           >
             <picture>
               ${hasMobileSource ? `<source media="(max-width: 767px)" srcset="${escapeHtml(slide.mobileImage)}" data-hero-mobile-source />` : ''}
@@ -402,16 +1012,18 @@ function updateHeroDom(state: HomepageStudioState): void {
                 src="${escapeHtml(slide.desktopImage)}"
                 data-desktop-src="${escapeHtml(slide.desktopImage)}"
                 data-mobile-src="${escapeHtml(slide.mobileImage || '')}"
-                alt="${escapeHtml(slide.title)}"
+                alt="${escapeHtml(slide.alt || slide.title)}"
                 width="1376"
                 height="768"
                 loading="${idx === 0 ? 'eager' : 'lazy'}"
                 decoding="async"
+                fetchpriority="${idx === 0 ? 'high' : 'auto'}"
                 referrerpolicy="no-referrer"
                 class="dandy-hero-img"
                 onerror="this.onerror=null;this.src='${fallbackSlideImg}';"
               />
             </picture>
+            ${slide.hidden ? `<span class="dandy-hero-hidden-pill">${isEn ? 'Hidden' : 'مخفية'}</span>` : ''}
           </figure>
         `;
       })
@@ -422,31 +1034,39 @@ function updateHeroDom(state: HomepageStudioState): void {
     dotsContainer.innerHTML = slides
       .map(
         (_, idx) =>
-          `<button type="button" role="tab" class="dandy-hero-dot${idx === 0 ? ' is-active' : ''}" data-hero-dot="${idx}" aria-selected="${idx === 0 ? 'true' : 'false'}" aria-label="${escapeHtml(isEn ? `Slide ${idx + 1}` : `الشريحة رقم ${idx + 1}`)}"></button>`
+          `<button type="button" role="tab" class="dandy-hero-dot${idx === targetIndex ? ' is-active' : ''}" data-hero-dot="${idx}" aria-selected="${idx === targetIndex ? 'true' : 'false'}" aria-label="${escapeHtml(isEn ? `Slide ${idx + 1}` : `الشريحة رقم ${idx + 1}`)}"></button>`
       )
       .join('');
+    if (resolvedCarousel.showDots && slides.length > 1) dotsContainer.removeAttribute('hidden');
+    else dotsContainer.setAttribute('hidden', '');
+  }
+
+  if (prevBtn) {
+    if (resolvedCarousel.showArrows && slides.length > 1) prevBtn.removeAttribute('hidden');
+    else prevBtn.setAttribute('hidden', '');
+  }
+  if (nextBtn) {
+    if (resolvedCarousel.showArrows && slides.length > 1) nextBtn.removeAttribute('hidden');
+    else nextBtn.setAttribute('hidden', '');
   }
 
   if (controlsContainer) {
-    if (slides.length > 1) {
-      controlsContainer.removeAttribute('hidden');
-    } else {
-      controlsContainer.setAttribute('hidden', '');
-    }
+    const showBar = slides.length > 1 && (resolvedCarousel.showArrows || resolvedCarousel.showDots);
+    if (showBar) controlsContainer.removeAttribute('hidden');
+    else controlsContainer.setAttribute('hidden', '');
   }
 
   if (carousel) {
     carousel.setAttribute('data-slide-count', String(slides.length));
-    applyHeroSlideActive(carousel, 0);
-  } else {
-    const titleEl = heroSec.querySelector<HTMLElement>('[data-hero-title]');
-    const subEl = heroSec.querySelector<HTMLElement>('[data-hero-subtitle]');
-    const ctaEl = heroSec.querySelector<HTMLAnchorElement>('[data-hero-cta]');
-    const ctaLabelEl = heroSec.querySelector<HTMLElement>('[data-hero-cta-label]');
-    if (titleEl) titleEl.textContent = first.title;
-    if (subEl) subEl.textContent = first.subtitle;
-    if (ctaLabelEl) ctaLabelEl.textContent = first.buttonText;
-    if (ctaEl) ctaEl.setAttribute('href', first.link);
+    carousel.setAttribute('data-transition', resolvedCarousel.transition);
+    carousel.setAttribute('data-autoplay', resolvedCarousel.autoplay ? 'true' : 'false');
+    carousel.setAttribute('data-show-arrows', resolvedCarousel.showArrows ? 'true' : 'false');
+    carousel.setAttribute('data-show-dots', resolvedCarousel.showDots ? 'true' : 'false');
+    carousel.setAttribute('data-pause-hover', resolvedCarousel.pauseOnHover ? 'true' : 'false');
+    carousel.setAttribute('data-pause-focus', resolvedCarousel.pauseOnFocus ? 'true' : 'false');
+    carousel.setAttribute('data-keyboard-nav', resolvedCarousel.keyboardNav ? 'true' : 'false');
+    carousel.setAttribute('data-default-duration', String(resolvedCarousel.defaultDuration));
+    applyHeroSlideActive(carousel, targetIndex);
   }
 
   scheduleHeroRotation();
@@ -1031,6 +1651,44 @@ function readBootstrapPayload(): StudioBootstrapPayload | null {
   }
 }
 
+function updateSiteBrandingDom(state: HomepageStudioState): void {
+  if (!state.siteBranding) return;
+  const safe = sanitizeSiteBrandingLogo(state.siteBranding);
+  const locale = getRuntimeLocale();
+  const effectiveAlt = resolveEffectiveLogoAlt(safe, locale);
+  const compactUrl = resolveEffectiveCompactLogoUrl(safe);
+
+  const header = document.getElementById('site-header');
+  if (header) {
+    header.style.setProperty('--dandy-logo-desktop-max-w', `${safe.desktopMaxWidth}px`);
+    header.style.setProperty('--dandy-logo-mobile-max-w', `${safe.mobileMaxWidth}px`);
+    header.style.setProperty('--dandy-logo-max-h', `${safe.maxHeight}px`);
+  }
+
+  const applyImg = (el: HTMLImageElement, src: string, width: number, height: number) => {
+    delete el.dataset.logoFallback;
+    el.setAttribute('data-fallback-src', DEFAULT_LOGO_URL);
+    if (el.getAttribute('src') !== src) {
+      el.setAttribute('src', src);
+    }
+    el.setAttribute('alt', effectiveAlt);
+    el.setAttribute('width', String(width));
+    el.setAttribute('height', String(height));
+  };
+
+  document.querySelectorAll<HTMLImageElement>('img[data-site-logo="desktop"]').forEach((img) => {
+    applyImg(img, safe.desktopUrl || DEFAULT_LOGO_URL, safe.desktopMaxWidth, safe.maxHeight);
+  });
+
+  document.querySelectorAll<HTMLImageElement>('img[data-site-logo="compact"]').forEach((img) => {
+    applyImg(img, compactUrl, safe.mobileMaxWidth, Math.min(34, safe.maxHeight));
+  });
+
+  document.querySelectorAll<HTMLImageElement>('img[data-site-logo="drawer"]').forEach((img) => {
+    applyImg(img, compactUrl, Math.min(130, safe.mobileMaxWidth), Math.min(34, safe.maxHeight));
+  });
+}
+
 function initStudioPreviewBridge(): void {
   const params = new URLSearchParams(window.location.search);
   const isStudioPreview = params.get('studio_preview') === '1';
@@ -1056,19 +1714,26 @@ function initStudioPreviewBridge(): void {
 
       // Allow hero dot/prev/next controls to inspect slide navigation even in edit mode
       if (target?.closest('[data-hero-controls]')) {
-        window.parent?.postMessage({ type: 'STUDIO_SECTION_CLICKED', sectionId: secId }, '*');
+        window.parent?.postMessage(
+          { type: 'STUDIO_SECTION_CLICKED', sectionId: secId },
+          window.location.origin
+        );
         return;
       }
 
       event.preventDefault();
       event.stopPropagation();
       applyStudioPreviewHighlight(secId, false);
-      window.parent?.postMessage({ type: 'STUDIO_SECTION_CLICKED', sectionId: secId }, '*');
+      window.parent?.postMessage(
+        { type: 'STUDIO_SECTION_CLICKED', sectionId: secId },
+        window.location.origin
+      );
     },
     true
   );
 
   window.addEventListener('message', (event: MessageEvent) => {
+    if (event.origin !== window.location.origin) return;
     const data = event.data;
     if (!data || typeof data !== 'object') return;
 
@@ -1090,6 +1755,7 @@ function initStudioPreviewBridge(): void {
         locale === 'en'
           ? resolveLocalizedHomepageStudioState(rawCurrentState, 'en', EN_HOMEPAGE_STUDIO_OVERLAY)
           : rawCurrentState;
+      updateSiteBrandingDom(currentState);
       updateHeroDom(currentState);
       updateTrustDom(currentState);
       updateCategoriesDom(currentState);
@@ -1106,7 +1772,7 @@ function initStudioPreviewBridge(): void {
 
   // Notify parent Studio dashboard that preview frame is ready for state sync
   if (window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: 'STUDIO_PREVIEW_READY' }, '*');
+    window.parent.postMessage({ type: 'STUDIO_PREVIEW_READY' }, window.location.origin);
   }
 }
 

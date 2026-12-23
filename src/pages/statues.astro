@@ -14,17 +14,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
     <style is:global>
       :root {
-        --bi-primary: #fe5d9f;
-        --bi-primary-dark: #db2777;
-        --bi-primary-light: #fdf2f8;
-        --bi-slate-900: #0f172a;
-        --bi-slate-800: #1e293b;
-        --bi-slate-700: #334155;
-        --bi-slate-600: #475569;
-        --bi-slate-500: #64748b;
-        --bi-slate-200: #e2e8f0;
-        --bi-slate-100: #f1f5f9;
-        --bi-slate-50: #f8fafc;
+        --bi-primary: #C65A7C;
+        --bi-primary-dark: #A83F63;
+        --bi-primary-light: #F7E8ED;
+        --bi-slate-900: #2D2428;
+        --bi-slate-800: #3E3338;
+        --bi-slate-700: #5B4E54;
+        --bi-slate-600: #66585E;
+        --bi-slate-500: #75666D;
+        --bi-slate-200: #DED1D6;
+        --bi-slate-100: #F4ECEE;
+        --bi-slate-50: #FCF8F7;
         --bi-emerald: #10b981;
         --bi-amber: #f59e0b;
         --bi-rose: #f43f5e;
@@ -111,7 +111,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         color: #ffffff;
       }
       .bi-btn-primary:hover {
-        background: #be185d;
+        background: #7A2948;
       }
 
       /* Toolbar: Time Range Filters */
@@ -232,7 +232,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
       .bi-tab-btn:hover {
         color: var(--bi-slate-900);
-        background: rgba(254, 93, 159, 0.05);
+        background: rgba(168, 63, 99, 0.06);
       }
       .bi-tab-btn.active {
         color: var(--bi-primary-dark);
@@ -2344,8 +2344,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             {
               label: 'مبيعات الفترة الحالية',
               data: currentData,
-              borderColor: '#db2777',
-              backgroundColor: 'rgba(219, 39, 119, 0.08)',
+              borderColor: '#A83F63',
+              backgroundColor: 'rgba(168, 63, 99, 0.09)',
               fill: true,
               tension: 0.3,
               pointRadius: 4,
@@ -2465,7 +2465,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             {
               label: 'قيمة المنتجات (Subtotal)',
               data: subtotalData,
-              backgroundColor: '#fe5d9f'
+              backgroundColor: '#A83F63'
             },
             {
               label: 'رسوم الشحن (Shipping)',
@@ -2599,7 +2599,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           labels: ['عملاء لمرة واحدة (One-Time)', 'عملاء متكررون (Repeat)'],
           datasets: [{
             data: [singleCount, repeatCount],
-            backgroundColor: ['#94a3b8', '#db2777'],
+            backgroundColor: ['#75666D', '#A83F63'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]

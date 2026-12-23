@@ -1,0 +1,411 @@
+---
+/**
+ * src/components/seasonal/ChristmasThemeLayer.astro
+ * Dandy Christmas — Winter Rose 2.0 Seasonal Layer
+ * Strictly fail-closed: stays completely inert unless config.enabled && config.isVisible
+ * OR inside a same-origin draft preview iframe (?christmas_preview=1).
+ * Lazily loads the realistic 3-depth canvas + DOM accumulation engine ONLY when active.
+ */
+export interface Props {
+  config: any;
+  locale: 'ar' | 'en';
+}
+
+const { config, locale = 'ar' } = Astro.props;
+const isActive = Boolean(config && config.enabled === true && config.isVisible === true);
+const isEn = locale === 'en';
+const content = isActive ? (isEn ? config.content?.en : config.content?.ar) : null;
+const showGreeting =
+  isActive &&
+  config.effects?.greetingBar === true &&
+  content?.greetingMessage;
+---
+
+<div class="ct-header-garland" aria-hidden="true"></div>
+<div class="ct-sparkle-layer" id="ctSparkleLayer" aria-hidden="true"></div>
+
+<div
+  class="ct-greeting-bar"
+  id="ctGreetingBar"
+  role="status"
+  aria-live="polite"
+  hidden={!showGreeting}
+>
+  <span class="ct-greeting-bar__icon" aria-hidden="true">
+    <i class="fas fa-snowflake"></i>
+  </span>
+  <div class="ct-greeting-bar__body">
+    <p class="ct-greeting-bar__title" id="ctGreetingTitle">{content?.greetingTitle || ''}</p>
+    <p class="ct-greeting-bar__msg" id="ctGreetingMsg">{content?.greetingMessage || ''}</p>
+    <button
+      type="button"
+      class="ct-greeting-bar__pause"
+      id="ctSnowPauseBtn"
+      aria-pressed="false"
+    >
+      {isEn ? 'Pause snow effects' : 'إيقاف مؤثرات الثلج'}
+    </button>
+  </div>
+  <button
+    type="button"
+    class="ct-greeting-bar__close"
+    id="ctGreetingClose"
+    aria-label={isEn ? 'Dismiss seasonal greeting' : 'إغلاق رسالة الموسم'}
+  >
+    ×
+  </button>
+</div>
+
+<script is:inline define:vars={{ initialLocale: locale }}>
+  (function () {
+    const DISMISS_KEY = 'dandy_ct_greeting_dismissed_v1';
+    const PAUSE_KEY = 'dandy_ct_snow_paused_v2';
+    const isPreviewMode =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('christmas_preview') === '1';
+
+    function safeUrl(raw) {
+      if (typeof raw !== 'string') return '';
+      const trimmed = raw.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function clearLayer(el) {
+      if (!el) return;
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function isUserSnowPaused() {
+      try {
+        return sessionStorage.getItem(PAUSE_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function syncPauseButton() {
+      const btn = document.getElementById('ctSnowPauseBtn');
+      const paused = isUserSnowPaused();
+      if (paused) document.documentElement.setAttribute('data-ct-user-snow-paused', '1');
+      else document.documentElement.removeAttribute('data-ct-user-snow-paused');
+      if (btn) {
+        btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        btn.textContent = initialLocale === 'en'
+          ? (paused ? 'Resume snow effects' : 'Pause snow effects')
+          : (paused ? 'تشغيل مؤثرات الثلج' : 'إيقاف مؤثرات الثلج');
+      }
+    }
+
+    function buildSparkles(cfg) {
+      const layer = document.getElementById('ctSparkleLayer');
+      if (!layer) return;
+      clearLayer(layer);
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+      if (isUserSnowPaused()) return;
+      if (!cfg?.effects?.goldSparkles || !cfg?.placements?.hero) return;
+
+      const coords = [
+        [8, 18], [22, 12], [78, 14], [91, 24], [14, 34], [86, 36], [48, 10], [64, 22],
+      ];
+      const frag = document.createDocumentFragment();
+      coords.forEach((pair, idx) => {
+        const sp = document.createElement('span');
+        sp.className = 'ct-sparkle';
+        sp.style.left = pair[0] + '%';
+        sp.style.top = pair[1] + '%';
+        sp.style.setProperty('--ct-dur', (3.6 + (idx % 3) * 1.1).toFixed(2) + 's');
+        sp.style.setProperty('--ct-delay', (idx * 0.65).toFixed(2) + 's');
+        frag.appendChild(sp);
+      });
+      layer.appendChild(frag);
+    }
+
+    function removeDynamicBadges() {
+      document.querySelectorAll('[data-ct-dynamic-badge]').forEach((el) => el.remove());
+    }
+
+    function applyProductBadges(cfg, locale) {
+      removeDynamicBadges();
+      if (!cfg?.effects?.productBadges) return;
+      const list = Array.isArray(cfg.productBadges) ? cfg.productBadges : [];
+      if (list.length === 0) return;
+
+      const map = {};
+      list.forEach((b) => {
+        if (b && b.productId) map[String(b.productId)] = b;
+      });
+
+      if (cfg.placements?.productCards) {
+        document.querySelectorAll('.dandy-pcard[data-product-id]').forEach((card) => {
+          const pid = card.getAttribute('data-product-id');
+          if (!pid || !map[pid]) return;
+          const b = map[pid];
+          const label = locale === 'en' ? b.labelEn : b.labelAr;
+          if (!label) return;
+          const badge = document.createElement('span');
+          const tone = b.tone === 'pine' || b.tone === 'gold' ? b.tone : 'berry';
+          badge.className = 'ct-product-badge tone-' + tone;
+          badge.setAttribute('data-ct-dynamic-badge', '1');
+          badge.textContent = label;
+          const titleEl = card.querySelector('.dandy-pcard-title');
+          if (titleEl && titleEl.parentNode) {
+            titleEl.parentNode.insertBefore(badge, titleEl);
+          }
+        });
+      }
+
+      if (cfg.placements?.productDetail) {
+        const pdpEl = document.querySelector('[data-product-detail-id], .dandy-pdp-info, #product-detail');
+        if (pdpEl) {
+          const pdpId =
+            pdpEl.getAttribute('data-product-detail-id') ||
+            new URLSearchParams(window.location.search).get('id');
+          if (pdpId && map[pdpId]) {
+            const b = map[pdpId];
+            const label = locale === 'en' ? b.labelEn : b.labelAr;
+            if (label) {
+              const badge = document.createElement('span');
+              const tone = b.tone === 'pine' || b.tone === 'gold' ? b.tone : 'berry';
+              badge.className = 'ct-product-badge ct-product-badge--detail tone-' + tone;
+              badge.setAttribute('data-ct-dynamic-badge', '1');
+              badge.textContent = label;
+              pdpEl.insertBefore(badge, pdpEl.firstChild);
+            }
+          }
+        }
+      }
+    }
+
+    function applyPromoBanner(cfg, locale) {
+      document.querySelectorAll('[data-ct-promo-banner]').forEach((el) => el.remove());
+      const path = (window.location.pathname || '/').replace(/\/$/, '') || '/';
+      const isHome = path === '/' || path === '/en';
+      if (!isHome) return;
+      if (!cfg?.effects?.promoBanner || !cfg?.placements?.promoBanner) return;
+
+      const localized = locale === 'en' ? cfg.content?.en : cfg.content?.ar;
+      if (!localized || !localized.bannerTitle) return;
+
+      const mainTarget = document.querySelector('main, #home-root, .home-page');
+      if (!mainTarget) return;
+
+      const section = document.createElement('section');
+      section.className = 'ct-promo-banner';
+      section.setAttribute('data-ct-promo-banner', '1');
+      section.setAttribute('aria-label', localized.bannerTitle);
+
+      const inner = document.createElement('div');
+      inner.className = 'ct-promo-banner__inner';
+      inner.setAttribute('data-christmas-snow-surface', 'promo-banner');
+
+      const imgSrc = safeUrl(cfg.content?.bannerImageUrl || '');
+      if (imgSrc) {
+        const img = document.createElement('img');
+        img.src = imgSrc;
+        img.alt = localized.bannerTitle;
+        img.className = 'ct-promo-banner__media';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        inner.appendChild(img);
+      }
+
+      const body = document.createElement('div');
+      body.className = 'ct-promo-banner__body';
+
+      const eyebrow = document.createElement('span');
+      eyebrow.className = 'ct-promo-banner__eyebrow';
+      eyebrow.textContent = locale === 'en' ? 'Winter Rose Edition' : 'إصدار Winter Rose الموسمي';
+      body.appendChild(eyebrow);
+
+      const title = document.createElement('h2');
+      title.className = 'ct-promo-banner__title';
+      title.textContent = localized.bannerTitle;
+      body.appendChild(title);
+
+      if (localized.bannerSubtitle) {
+        const sub = document.createElement('p');
+        sub.className = 'ct-promo-banner__subtitle';
+        sub.textContent = localized.bannerSubtitle;
+        body.appendChild(sub);
+      }
+      inner.appendChild(body);
+
+      if (localized.bannerCtaLabel) {
+        const rawHref = safeUrl(cfg.content?.bannerCtaUrl || '/all-products') || '/all-products';
+        const href =
+          locale === 'en' && rawHref.startsWith('/') && !rawHref.startsWith('/en')
+            ? '/en' + (rawHref === '/' ? '/' : rawHref)
+            : rawHref;
+        const a = document.createElement('a');
+        a.href = href;
+        a.className = 'ct-promo-banner__cta';
+        a.textContent = localized.bannerCtaLabel;
+        inner.appendChild(a);
+      }
+
+      section.appendChild(inner);
+      const firstSection = mainTarget.querySelector('section');
+      if (firstSection && firstSection.nextSibling) {
+        mainTarget.insertBefore(section, firstSection.nextSibling);
+      } else {
+        mainTarget.appendChild(section);
+      }
+    }
+
+    function applyGreeting(cfg, locale) {
+      const bar = document.getElementById('ctGreetingBar');
+      if (!bar) return;
+      const localized = locale === 'en' ? cfg?.content?.en : cfg?.content?.ar;
+      if (!cfg?.effects?.greetingBar || !localized?.greetingMessage) {
+        bar.hidden = true;
+        return;
+      }
+      if (!isPreviewMode) {
+        try {
+          if (sessionStorage.getItem(DISMISS_KEY) === '1') {
+            bar.hidden = true;
+            return;
+          }
+        } catch (e) {}
+      }
+      const titleEl = document.getElementById('ctGreetingTitle');
+      const msgEl = document.getElementById('ctGreetingMsg');
+      if (titleEl) titleEl.textContent = localized.greetingTitle || '';
+      if (msgEl) msgEl.textContent = localized.greetingMessage || '';
+      bar.hidden = false;
+    }
+
+    function emitSnowConfigUpdate(cfg) {
+      window.dispatchEvent(
+        new CustomEvent('dandy:christmas-theme-updated', {
+          detail: { config: isUserSnowPaused() ? null : cfg, isPreview: isPreviewMode },
+        })
+      );
+    }
+
+    function applyChristmasAttributes(cfg) {
+      const root = document.documentElement;
+      if (!cfg || cfg.enabled !== true || (cfg.isVisible === false && !isPreviewMode)) {
+        root.removeAttribute('data-seasonal-theme');
+        clearLayer(document.getElementById('ctSparkleLayer'));
+        removeDynamicBadges();
+        document.querySelectorAll('[data-ct-promo-banner]').forEach((el) => el.remove());
+        const bar = document.getElementById('ctGreetingBar');
+        if (bar) bar.hidden = true;
+        emitSnowConfigUpdate(null);
+        return;
+      }
+
+      const snowActive =
+        (cfg.snow && cfg.snow.enabled === true) ||
+        (!cfg.snow && cfg.effects?.snowfall?.enabled === true);
+
+      root.setAttribute('data-seasonal-theme', 'christmas');
+      root.setAttribute('data-ct-fx-snow', snowActive ? 'on' : 'off');
+      root.setAttribute('data-ct-fx-header', cfg.effects?.headerDecoration ? 'on' : 'off');
+      root.setAttribute('data-ct-fx-sparkles', cfg.effects?.goldSparkles ? 'on' : 'off');
+      root.setAttribute('data-ct-fx-home', cfg.effects?.homepageDecorations ? 'on' : 'off');
+      root.setAttribute('data-ct-place-announcement', cfg.placements?.announcementBar ? 'on' : 'off');
+      root.setAttribute('data-ct-place-header', cfg.placements?.header ? 'on' : 'off');
+      root.setAttribute('data-ct-place-hero', cfg.placements?.hero ? 'on' : 'off');
+      root.setAttribute('data-ct-place-sections', cfg.placements?.homepageSections ? 'on' : 'off');
+      root.setAttribute('data-ct-place-footer', cfg.placements?.footer ? 'on' : 'off');
+      root.setAttribute('data-ct-device-desktop', cfg.devices?.desktop !== false ? 'on' : 'off');
+      root.setAttribute('data-ct-device-tablet', cfg.devices?.tablet !== false ? 'on' : 'off');
+      root.setAttribute('data-ct-device-mobile', cfg.devices?.mobile !== false ? 'on' : 'off');
+
+      if (cfg.appearance) {
+        if (cfg.appearance.primaryAccent) root.style.setProperty('--dandy-christmas-berry', cfg.appearance.primaryAccent);
+        if (cfg.appearance.secondaryAccent) root.style.setProperty('--dandy-christmas-pine', cfg.appearance.secondaryAccent);
+        if (cfg.appearance.goldAccent) root.style.setProperty('--dandy-christmas-gold', cfg.appearance.goldAccent);
+        if (cfg.appearance.surfaceTint) root.style.setProperty('--dandy-christmas-ivory', cfg.appearance.surfaceTint);
+      }
+
+      syncPauseButton();
+      buildSparkles(cfg);
+      applyProductBadges(cfg, initialLocale);
+      applyPromoBanner(cfg, initialLocale);
+      applyGreeting(cfg, initialLocale);
+      emitSnowConfigUpdate(cfg);
+    }
+
+    const closeBtn = document.getElementById('ctGreetingClose');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        const bar = document.getElementById('ctGreetingBar');
+        if (bar) bar.hidden = true;
+        if (!isPreviewMode) {
+          try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
+        }
+      });
+    }
+
+    const pauseBtn = document.getElementById('ctSnowPauseBtn');
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', function () {
+        const nextPaused = !isUserSnowPaused();
+        try {
+          if (nextPaused) sessionStorage.setItem(PAUSE_KEY, '1');
+          else sessionStorage.removeItem(PAUSE_KEY);
+        } catch (e) {}
+        const activeCfg = window.__CHRISTMAS_THEME_ACTIVE_PREVIEW || window.__CHRISTMAS_THEME_CONFIG;
+        syncPauseButton();
+        buildSparkles(activeCfg);
+        emitSnowConfigUpdate(activeCfg || null);
+      });
+    }
+
+    if (window.__CHRISTMAS_THEME_CONFIG && window.__CHRISTMAS_THEME_CONFIG.enabled) {
+      applyChristmasAttributes(window.__CHRISTMAS_THEME_CONFIG);
+    }
+
+    // Same-origin draft preview bridge for /dashboard-christmas Live Preview iframe ONLY
+    if (isPreviewMode) {
+      window.addEventListener('message', function (event) {
+        if (event.origin !== window.location.origin) return;
+        const data = event.data;
+        if (!data || typeof data !== 'object') return;
+
+        if (data.type === 'CHRISTMAS_PREVIEW_UPDATE') {
+          const draft = data.payload;
+          if (!draft || typeof draft !== 'object') return;
+          const previewCfg = Object.assign({}, draft, { isVisible: true, enabled: true });
+          window.__CHRISTMAS_THEME_ACTIVE_PREVIEW = previewCfg;
+          applyChristmasAttributes(previewCfg);
+        } else if (data.type === 'CHRISTMAS_SNOW_ACTION') {
+          if (data.action === 'clear') {
+            window.dispatchEvent(new CustomEvent('dandy:christmas-snow-clear'));
+          } else if (data.action === 'gust') {
+            window.dispatchEvent(new CustomEvent('dandy:christmas-snow-gust', { detail: { strength: 1.0 } }));
+          }
+        }
+      });
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'CHRISTMAS_PREVIEW_READY' }, window.location.origin);
+        }
+      } catch (e) {}
+    }
+  })();
+</script>
+
+<!-- Lazily loads the realistic snow & DOM accumulation engine ONLY when active or in preview mode -->
+<script>
+  const isPreview =
+    new URLSearchParams(window.location.search).get('christmas_preview') === '1';
+  const cfg = (window as any).__CHRISTMAS_THEME_CONFIG;
+  if (isPreview || (cfg && cfg.enabled === true && cfg.isVisible === true)) {
+    import('../../scripts/christmas-snow-engine').then(({ initDandyChristmasSnow }) => {
+      initDandyChristmasSnow();
+    });
+  }
+</script>

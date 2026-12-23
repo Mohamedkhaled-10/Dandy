@@ -13,13 +13,27 @@ import { getLocaleDirection } from '../../i18n/config';
 import { buildLocalizedPath } from '../../i18n/routes';
 import { t } from '../../i18n/translator';
 import type { CounterpartAvailability, Locale } from '../../i18n/types';
+import {
+  DEFAULT_LOGO_URL,
+  getSiteBrandingLogo,
+  resolveEffectiveCompactLogoUrl,
+  resolveEffectiveLogoAlt,
+  sanitizeSiteBrandingLogo,
+  type SiteBrandingLogoConfig,
+} from '../../utils/site-branding';
 
 export interface Props {
   locale?: Locale;
   counterpartAvailability?: CounterpartAvailability;
+  siteBranding?: SiteBrandingLogoConfig;
 }
 
-const { locale = 'ar', counterpartAvailability } = Astro.props;
+const { locale = 'ar', counterpartAvailability, siteBranding } = Astro.props;
+const resolvedBranding = siteBranding
+  ? sanitizeSiteBrandingLogo(siteBranding)
+  : await getSiteBrandingLogo();
+const drawerLogoUrl = resolveEffectiveCompactLogoUrl(resolvedBranding);
+const drawerLogoAlt = resolveEffectiveLogoAlt(resolvedBranding, locale);
 const dir = getLocaleDirection(locale);
 const publishedCampaign = await getPublishedPinkFridayCampaign();
 const showPinkFriday = shouldDisplayCampaignToCustomers(publishedCampaign);
@@ -67,7 +81,18 @@ const INFO_LINKS = [
 >
   <div class="dandy-menubar-header">
     <a href={buildLocalizedPath('/', locale)} class="dandy-drawer-logo" onclick="window.toggleNav(false)">
-      <img src="/assets/images/logo.png" alt="Dandy Cosmetics" width="104" height="32" loading="lazy" decoding="async" />
+      <img
+        src={drawerLogoUrl}
+        alt={drawerLogoAlt}
+        width={Math.min(130, resolvedBranding.mobileMaxWidth)}
+        height={Math.min(34, resolvedBranding.maxHeight)}
+        loading="lazy"
+        decoding="async"
+        data-site-logo="drawer"
+        data-fallback-src={DEFAULT_LOGO_URL}
+        style="object-fit:contain;max-height:36px;max-width:136px;height:auto;width:auto;"
+        onerror="if(!this.dataset.logoFallback){this.dataset.logoFallback='1';this.src=this.dataset.fallbackSrc||'/assets/images/logo.png';}"
+      />
     </a>
     <button
       type="button"

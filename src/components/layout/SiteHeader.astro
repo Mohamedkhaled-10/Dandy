@@ -12,14 +12,30 @@ import { getLocaleDirection } from '../../i18n/config';
 import { buildLocalizedPath } from '../../i18n/routes';
 import { t } from '../../i18n/translator';
 import type { CounterpartAvailability, Locale } from '../../i18n/types';
+import {
+  DEFAULT_LOGO_URL,
+  getSiteBrandingLogo,
+  resolveEffectiveCompactLogoUrl,
+  resolveEffectiveLogoAlt,
+  sanitizeSiteBrandingLogo,
+  type SiteBrandingLogoConfig,
+} from '../../utils/site-branding';
 
 export interface Props {
   locale?: Locale;
   counterpartAvailability?: CounterpartAvailability;
+  siteBranding?: SiteBrandingLogoConfig;
 }
 
-const { locale = 'ar', counterpartAvailability } = Astro.props;
+const { locale = 'ar', counterpartAvailability, siteBranding } = Astro.props;
 const dir = getLocaleDirection(locale);
+const resolvedBranding = siteBranding
+  ? sanitizeSiteBrandingLogo(siteBranding)
+  : await getSiteBrandingLogo();
+const desktopLogoUrl = resolvedBranding.desktopUrl || DEFAULT_LOGO_URL;
+const compactLogoUrl = resolveEffectiveCompactLogoUrl(resolvedBranding);
+const effectiveLogoAlt = resolveEffectiveLogoAlt(resolvedBranding, locale);
+const headerLogoStyle = `--dandy-logo-desktop-max-w:${resolvedBranding.desktopMaxWidth}px;--dandy-logo-mobile-max-w:${resolvedBranding.mobileMaxWidth}px;--dandy-logo-max-h:${resolvedBranding.maxHeight}px;`;
 const publishedCampaign = await getPublishedPinkFridayCampaign();
 const showPinkFriday = shouldDisplayCampaignToCustomers(publishedCampaign);
 const currentPath = Astro.url.pathname || '/';
@@ -57,7 +73,13 @@ const CATEGORY_LINKS =
       ];
 ---
 
-<header class="dandy-header" id="site-header" dir={dir}>
+<header
+  class="dandy-header"
+  id="site-header"
+  dir={dir}
+  data-christmas-snow-surface="header"
+  style={headerLogoStyle}
+>
   <div class="dandy-header-inner">
     <!-- START ZONE: Mobile Hamburger (below 1024px) & Brand Logo (Desktop) -->
     <div class="dandy-header-start">
@@ -76,16 +98,19 @@ const CATEGORY_LINKS =
       <a
         href={homeHref}
         class="dandy-brand-logo dandy-brand-logo--desktop"
-        title={`Dandy Cosmetics - ${t(locale, 'navigation.home')}`}
+        title={`${effectiveLogoAlt} - ${t(locale, 'navigation.home')}`}
         id="header-brand-logo"
       >
         <img
-          src="/assets/images/logo.png"
-          alt="Dandy Cosmetics"
-          width="124"
-          height="36"
+          src={desktopLogoUrl}
+          alt={effectiveLogoAlt}
+          width={resolvedBranding.desktopMaxWidth}
+          height={resolvedBranding.maxHeight}
           loading="eager"
           decoding="async"
+          data-site-logo="desktop"
+          data-fallback-src={DEFAULT_LOGO_URL}
+          onerror="if(!this.dataset.logoFallback){this.dataset.logoFallback='1';this.src=this.dataset.fallbackSrc||'/assets/images/logo.png';}"
         />
       </a>
     </div>
@@ -95,16 +120,19 @@ const CATEGORY_LINKS =
       <a
         href={homeHref}
         class="dandy-brand-logo dandy-brand-logo--compact"
-        title={`Dandy Cosmetics - ${t(locale, 'navigation.home')}`}
-        aria-label={`Dandy Cosmetics - ${t(locale, 'navigation.home')}`}
+        title={`${effectiveLogoAlt} - ${t(locale, 'navigation.home')}`}
+        aria-label={`${effectiveLogoAlt} - ${t(locale, 'navigation.home')}`}
       >
         <img
-          src="/assets/images/logo.png"
-          alt="Dandy Cosmetics"
-          width="110"
-          height="32"
+          src={compactLogoUrl}
+          alt={effectiveLogoAlt}
+          width={resolvedBranding.mobileMaxWidth}
+          height={Math.min(34, resolvedBranding.maxHeight)}
           loading="eager"
           decoding="async"
+          data-site-logo="compact"
+          data-fallback-src={DEFAULT_LOGO_URL}
+          onerror="if(!this.dataset.logoFallback){this.dataset.logoFallback='1';this.src=this.dataset.fallbackSrc||'/assets/images/logo.png';}"
         />
       </a>
 
@@ -615,10 +643,17 @@ const CATEGORY_LINKS =
   }
 
   .dandy-brand-logo img {
-    height: 36px;
+    height: auto;
     width: auto;
+    max-height: min(var(--dandy-logo-max-h, 38px), 52px);
+    max-width: var(--dandy-logo-desktop-max-w, 140px);
     object-fit: contain;
     display: block;
+  }
+
+  .dandy-brand-logo--desktop img {
+    max-height: min(var(--dandy-logo-max-h, 38px), 52px);
+    max-width: var(--dandy-logo-desktop-max-w, 140px);
   }
 
   .dandy-brand-logo--compact {
@@ -666,8 +701,9 @@ const CATEGORY_LINKS =
     position: absolute;
     bottom: 2px;
     inset-inline: 0;
-    height: 1.5px;
-    background-color: var(--dandy-ink-primary);
+    height: 2px;
+    background-color: var(--dandy-accent-primary);
+    border-radius: 2px;
     transform: scaleX(0);
     transform-origin: center;
     transition: transform var(--dandy-transition-base);
@@ -676,12 +712,12 @@ const CATEGORY_LINKS =
   .dandy-nav-link:hover,
   .dandy-nav-trigger:hover,
   .dandy-nav-dropdown.is-open .dandy-nav-trigger {
-    color: var(--dandy-ink-primary);
+    color: var(--dandy-accent-text);
   }
 
   .dandy-nav-link.active,
   .dandy-nav-trigger.active {
-    color: var(--dandy-ink-primary);
+    color: var(--dandy-accent-text);
     font-weight: 600;
   }
 
@@ -700,7 +736,7 @@ const CATEGORY_LINKS =
 
   .dandy-nav-dropdown.is-open .dandy-nav-chevron {
     transform: rotate(180deg);
-    color: var(--dandy-ink-primary);
+    color: var(--dandy-accent-primary);
   }
 
   /* Dropdown Popover */
@@ -824,8 +860,8 @@ const CATEGORY_LINKS =
   }
 
   .dandy-utility-btn:hover {
-    background-color: var(--dandy-bg-stage);
-    color: var(--dandy-ink-primary);
+    background-color: var(--dandy-accent-soft);
+    color: var(--dandy-accent-text);
   }
 
   .dandy-utility-btn--active-user {
@@ -884,7 +920,9 @@ const CATEGORY_LINKS =
     }
 
     .dandy-brand-logo--compact img {
-      height: 32px;
+      max-height: min(var(--dandy-logo-max-h, 38px), 36px);
+      max-width: var(--dandy-logo-mobile-max-w, 118px);
+      height: auto;
     }
 
     .dandy-utility-btn.dandy-mobile-menu-trigger {
@@ -908,7 +946,9 @@ const CATEGORY_LINKS =
     }
 
     .dandy-brand-logo--compact img {
-      height: 29px;
+      max-height: min(var(--dandy-logo-max-h, 38px), 32px);
+      max-width: min(var(--dandy-logo-mobile-max-w, 118px), 156px);
+      height: auto;
     }
 
     .dandy-utility-btn {

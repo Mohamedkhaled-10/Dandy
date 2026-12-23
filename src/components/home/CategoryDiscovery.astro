@@ -36,7 +36,7 @@ const fallbackCatImg = '/assets/images/index-products/product-2.jpg';
   hidden={hidden || undefined}
 >
   <div class="dandy-container">
-    <header class="dandy-section-header" data-dandy-reveal>
+    <header class="dandy-section-header" data-christmas-snow-surface="heading" data-dandy-reveal>
       <div class="dandy-section-titles">
         <p class="dandy-section-kicker" data-cats-kicker dir="auto">{resolvedHeader.kicker}</p>
         <h2 id="home-categories-heading" class="dandy-section-heading" data-cats-title dir="auto">
@@ -228,12 +228,12 @@ const fallbackCatImg = '/assets/images/index-products/product-2.jpg';
     gap: 4px;
     font-size: var(--dandy-text-xs);
     font-weight: 700;
-    color: var(--dandy-ink-primary);
+    color: var(--dandy-accent-text);
     transition: color var(--dandy-transition-fast);
   }
 
   .dandy-cat-card:hover .dandy-cat-link {
-    color: var(--dandy-accent-text);
+    color: var(--dandy-accent-primary);
   }
 
   @media (max-width: 1099px) {

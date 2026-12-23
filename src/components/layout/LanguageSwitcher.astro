@@ -89,6 +89,11 @@ const preserveFragment = counterpart.routeKind !== 'invoice' && counterpart.rout
         try {
           localStorage.setItem('dandy_preferred_locale', nextLocale);
         } catch (_err) {}
+        try {
+          var secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+          document.cookie =
+            'dandy_preferred_locale=' + nextLocale + '; Path=/; Max-Age=31536000; SameSite=Lax' + secureFlag;
+        } catch (_err) {}
       }
       const allowFrag = target.getAttribute('data-preserve-fragment') === 'true';
       if (allowFrag && window.location.hash && window.location.hash.length > 1) {

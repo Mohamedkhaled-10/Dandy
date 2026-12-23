@@ -114,7 +114,7 @@ const cols = items.length === 2 ? 2 : items.length >= 4 ? 4 : 3;
     gap: 14px;
     padding: 18px 20px;
     background-color: var(--dandy-bg-editorial);
-    border: 1px solid var(--dandy-border-subtle);
+    border: 1px solid var(--dandy-accent-dusty);
     border-radius: var(--dandy-radius-md);
   }
 
@@ -123,11 +123,18 @@ const cols = items.length === 2 ? 2 : items.length >= 4 ? 4 : 3;
     height: 42px;
     min-width: 42px;
     border-radius: var(--dandy-radius-sm);
-    background-color: var(--dandy-botanical-soft);
-    color: var(--dandy-botanical-deep);
+    background-color: #FFFFFF;
+    border: 1px solid var(--dandy-accent-dusty);
+    color: var(--dandy-accent-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  .dandy-trust-item:first-child .dandy-trust-icon-box {
+    background-color: var(--dandy-botanical-soft);
+    border-color: transparent;
+    color: var(--dandy-botanical-deep);
   }
 
   .dandy-trust-copy {

@@ -413,7 +413,7 @@ textarea:focus,
 .form-control:focus {
   outline: none;
   border-color: var(--color-blush);
-  box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.12);
+  box-shadow: 0 0 0 3px rgba(168, 63, 99, 0.14);
   background-color: #ffffff;
 }
 
@@ -422,7 +422,7 @@ input:disabled,
 select:disabled,
 textarea:disabled,
 .form-control:disabled {
-  background-color: #f7f6f5;
+  background-color: var(--dandy-bg-stage);
   color: var(--color-subtle);
   border-color: var(--border-light);
   cursor: not-allowed;

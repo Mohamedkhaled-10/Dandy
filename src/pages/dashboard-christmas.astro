@@ -1,0 +1,1751 @@
+---
+// src/pages/dashboard-christmas.astro
+// Dandy Cosmetics — Dedicated Christmas Theme (Winter Rose) Management Suite
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="إدارة ثيم الكريسماس (Winter Rose) | Dandy Operations"
+  description="لوحة التحكم المستقلة لإدارة ثيم الكريسماس الموسمي (Winter Rose) لمتجر داندي"
+  robots="noindex, nofollow"
+  showHeader={false}
+  showFooter={false}
+  showDashboardNav={true}
+>
+  <slot name="head" slot="head">
+    <style is:global>
+      :root {
+        --ct-ui-bg: #FCF8F7;
+        --ct-ui-surface: #FFFFFF;
+        --ct-ui-blush: #F7E8ED;
+        --ct-ui-border: #DED1D6;
+        --ct-ui-ink: #2D2428;
+        --ct-ui-muted: #75666D;
+        --ct-ui-rose: #A83F63;
+        --ct-ui-berry: #7A2948;
+        --ct-ui-pine: #294B3D;
+        --ct-ui-gold: #C6A46A;
+      }
+
+      body {
+        background: var(--ct-ui-bg);
+        color: var(--ct-ui-ink);
+      }
+
+      .ct-admin-wrap {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 24px 20px 80px;
+        font-family: 'Cairo', 'Alexandria', sans-serif;
+      }
+
+      .ct-admin-header {
+        background: var(--ct-ui-surface);
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 12px;
+        padding: 20px 24px;
+        margin-bottom: 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        border-top: 3px solid var(--ct-ui-pine);
+      }
+
+      .ct-header-title h1 {
+        margin: 0 0 6px;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--ct-ui-berry);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .ct-season-pill {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #EFF2EF;
+        color: var(--ct-ui-pine);
+        border: 1px solid rgba(41, 75, 61, 0.25);
+      }
+
+      .ct-header-title p {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--ct-ui-muted);
+      }
+
+      .ct-status-ribbon {
+        background: var(--ct-ui-surface);
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 12px;
+        padding: 14px 20px;
+        margin-bottom: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .ct-state-badges {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .ct-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border: 1px solid transparent;
+      }
+
+      .ct-badge.active { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+      .ct-badge.scheduled { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+      .ct-badge.expired { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
+      .ct-badge.disabled,
+      .ct-badge.unpublished { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+      .ct-badge.draft { background: var(--ct-ui-blush); color: var(--ct-ui-berry); border-color: #E9B8C7; }
+      .ct-badge.unsaved { background: #FAF5EB; color: #7C5B1B; border-color: rgba(198, 164, 106, 0.7); }
+
+      .ct-workflow-btns {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .ct-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--ct-ui-border);
+        background: var(--ct-ui-surface);
+        color: var(--ct-ui-ink);
+        font-size: 0.82rem;
+        font-weight: 700;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.15s ease;
+      }
+
+      .ct-btn:hover:not(:disabled) {
+        border-color: var(--ct-ui-rose);
+        color: var(--ct-ui-berry);
+      }
+
+      .ct-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .ct-btn-primary {
+        background: var(--ct-ui-rose);
+        border-color: var(--ct-ui-rose);
+        color: #FFFFFF;
+      }
+
+      .ct-btn-primary:hover:not(:disabled) {
+        background: var(--ct-ui-berry);
+        border-color: var(--ct-ui-berry);
+        color: #FFFFFF;
+      }
+
+      .ct-btn-pine {
+        background: var(--ct-ui-pine);
+        border-color: var(--ct-ui-pine);
+        color: #FFFFFF;
+      }
+
+      .ct-btn-pine:hover:not(:disabled) {
+        opacity: 0.92;
+        color: #FFFFFF;
+      }
+
+      .ct-btn-danger {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #b91c1c;
+      }
+
+      .ct-btn-danger:hover:not(:disabled) {
+        background: #dc2626;
+        border-color: #dc2626;
+        color: #FFFFFF;
+      }
+
+      .ct-grid-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.95fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      @media (max-width: 1080px) {
+        .ct-grid-layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .ct-card {
+        background: var(--ct-ui-surface);
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+
+      .ct-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #EAE0E4;
+      }
+
+      .ct-card-head h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--ct-ui-berry);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ct-card-head span {
+        font-size: 0.74rem;
+        color: var(--ct-ui-muted);
+      }
+
+      .ct-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      @media (max-width: 640px) {
+        .ct-form-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .ct-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .ct-field label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--ct-ui-ink);
+      }
+
+      .ct-field small {
+        font-size: 0.72rem;
+        color: var(--ct-ui-muted);
+      }
+
+      .ct-field input[type="text"],
+      .ct-field input[type="url"],
+      .ct-field input[type="datetime-local"],
+      .ct-field select,
+      .ct-field textarea {
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 8px;
+        padding: 8px 11px;
+        font-size: 0.84rem;
+        font-family: inherit;
+        color: var(--ct-ui-ink);
+        background: #FFFFFF;
+        min-height: 40px;
+      }
+
+      .ct-field textarea {
+        min-height: 68px;
+        resize: vertical;
+      }
+
+      .ct-toggle-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      @media (max-width: 640px) {
+        .ct-toggle-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .ct-toggle-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid #EAE0E4;
+        border-radius: 8px;
+        background: var(--ct-ui-bg);
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .ct-toggle-item input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--ct-ui-rose);
+        cursor: pointer;
+      }
+
+      .ct-range-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .ct-range-row input[type="range"] {
+        flex: 1;
+        accent-color: var(--ct-ui-pine);
+      }
+
+      .ct-range-val {
+        min-width: 44px;
+        text-align: center;
+        font-size: 0.8rem;
+        font-weight: 700;
+        background: var(--ct-ui-blush);
+        color: var(--ct-ui-berry);
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+
+      .ct-swatch-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 8px;
+      }
+
+      .ct-preset-card {
+        border: 1.5px solid var(--ct-ui-border);
+        border-radius: 10px;
+        padding: 10px;
+        cursor: pointer;
+        background: #FFFFFF;
+        text-align: start;
+        font-family: inherit;
+        transition: all 0.15s ease;
+      }
+
+      .ct-preset-card.selected {
+        border-color: var(--ct-ui-berry);
+        background: var(--ct-ui-blush);
+      }
+
+      .ct-preset-dots {
+        display: flex;
+        gap: 5px;
+        margin-bottom: 6px;
+      }
+
+      .ct-preset-dots span {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1px solid rgba(0,0,0,0.12);
+      }
+
+      .ct-preset-card strong {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--ct-ui-ink);
+      }
+
+      .ct-badge-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .ct-badge-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 90px auto;
+        gap: 8px;
+        align-items: center;
+      }
+
+      @media (max-width: 720px) {
+        .ct-badge-row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .ct-badge-row input,
+      .ct-badge-row select {
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 0.78rem;
+        font-family: inherit;
+      }
+
+      .ct-preview-panel {
+        position: sticky;
+        top: 76px;
+      }
+
+      .ct-preview-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ct-preview-frame-wrap {
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #FFFFFF;
+        display: flex;
+        justify-content: center;
+      }
+
+      .ct-preview-frame {
+        width: 100%;
+        height: 580px;
+        border: none;
+        transition: width 0.25s ease;
+        background: #FCF8F7;
+      }
+
+      .ct-preview-frame.is-mobile {
+        width: 390px;
+        max-width: 100%;
+        border-inline: 1px solid var(--ct-ui-border);
+      }
+
+      .ct-auth-notice {
+        background: var(--ct-ui-surface);
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 12px;
+        padding: 40px 24px;
+        text-align: center;
+        max-width: 520px;
+        margin: 60px auto;
+      }
+
+      .ct-toast {
+        position: fixed;
+        bottom: 24px;
+        inset-inline-start: 24px;
+        z-index: 2000;
+        background: var(--ct-ui-ink);
+        color: #FCF8F7;
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        box-shadow: 0 10px 28px rgba(45, 36, 40, 0.2);
+        display: none;
+      }
+
+      .ct-toast.show { display: block; }
+      .ct-toast.error { background: #991b1b; }
+      .ct-toast.success { background: #294B3D; }
+
+      .ct-lang-tabs {
+        display: inline-flex;
+        border: 1px solid var(--ct-ui-border);
+        border-radius: 8px;
+        overflow: hidden;
+        margin-bottom: 12px;
+      }
+
+      .ct-lang-tab {
+        padding: 6px 14px;
+        border: none;
+        background: #FFFFFF;
+        color: var(--ct-ui-muted);
+        font-weight: 700;
+        font-size: 0.8rem;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .ct-lang-tab.active {
+        background: var(--ct-ui-rose);
+        color: #FFFFFF;
+      }
+
+      .ct-subcard {
+        border: 1px solid #EAE0E4;
+        border-radius: 10px;
+        padding: 14px;
+        background: #FCF8F7;
+        margin-top: 14px;
+      }
+
+      .ct-subcard-title {
+        margin: 0 0 12px;
+        font-size: 0.86rem;
+        font-weight: 800;
+        color: var(--ct-ui-pine);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .ct-surface-row {
+        display: grid;
+        grid-template-columns: 160px 1fr 44px;
+        gap: 10px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid #EAE0E4;
+        border-radius: 8px;
+        background: #FFFFFF;
+      }
+
+      @media (max-width: 640px) {
+        .ct-surface-row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .ct-surface-row label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .ct-device-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      @media (max-width: 820px) {
+        .ct-device-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .ct-device-card {
+        border: 1px solid #EAE0E4;
+        border-radius: 10px;
+        padding: 12px;
+        background: #FFFFFF;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .ct-device-card h4 {
+        margin: 0;
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: var(--ct-ui-berry);
+      }
+
+      .ct-mini-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .ct-mini-toggle input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--ct-ui-rose);
+      }
+    </style>
+  </slot>
+
+  <main class="ct-admin-wrap" dir="rtl">
+    <div id="ctAuthGate" class="ct-auth-notice">
+      <i class="fas fa-lock" style="font-size: 1.8rem; color: #A83F63; margin-bottom: 10px;"></i>
+      <h2 style="margin: 0 0 8px; font-size: 1.15rem;">جاري التحقق من صلاحيات الإدارة...</h2>
+      <p style="margin: 0 0 14px; font-size: 0.86rem; color: #75666D;">هذه الصفحة مخصصة لحساب مدير المتجر فقط.</p>
+      <a href="/login" class="ct-btn ct-btn-primary" style="text-decoration: none;">تسجيل الدخول</a>
+    </div>
+
+    <div id="ctDashboardContent" hidden>
+      <!-- Header -->
+      <header class="ct-admin-header">
+        <div class="ct-header-title">
+          <h1>
+            <i class="fas fa-snowflake" style="color: #294B3D;"></i>
+            <span>ثيم الكريسماس — Winter Rose</span>
+            <span class="ct-season-pill">معزول عن Pink Friday</span>
+          </h1>
+          <p>طبقة بصرية موسمية خفيفة وقابلة للجدولة والإيقاف الفوري دون التأثير على الأسعار أو الخصومات أو الهوية الدائمة للمتجر.</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="ct-badge" style="background: #EFF2EF; color: #294B3D; border-color: rgba(41,75,61,0.2);">
+            <i class="fas fa-clock"></i> Africa/Cairo
+          </span>
+        </div>
+      </header>
+
+      <!-- Section 8: Publishing Workflow Ribbon -->
+      <section class="ct-status-ribbon" aria-label="حالة النشر وسير العمل">
+        <div class="ct-state-badges">
+          <span id="ctStoreStatusBadge" class="ct-badge disabled">الحالة: معطل</span>
+          <span id="ctPublishedBadge" class="ct-badge expired">لا توجد نسخة منشورة</span>
+          <span id="ctDraftStateBadge" class="ct-badge draft">المسودة متزامنة</span>
+        </div>
+        <div class="ct-workflow-btns">
+          <button type="button" class="ct-btn" id="btnCtSaveDraft">
+            <i class="fas fa-save"></i> حفظ المسودة
+          </button>
+          <button type="button" class="ct-btn ct-btn-pine" id="btnCtPreviewDraft">
+            <i class="fas fa-eye"></i> معاينة المسودة
+          </button>
+          <button type="button" class="ct-btn ct-btn-primary" id="btnCtPublish">
+            <i class="fas fa-bullhorn"></i> نشر على المتجر
+          </button>
+          <button type="button" class="ct-btn" id="btnCtRestore">
+            <i class="fas fa-undo"></i> استعادة المنشور
+          </button>
+          <button type="button" class="ct-btn ct-btn-danger" id="btnCtUnpublish">
+            <i class="fas fa-power-off"></i> إيقاف فوري
+          </button>
+        </div>
+      </section>
+
+      <div class="ct-grid-layout">
+        <!-- Left Controls Column -->
+        <div>
+          <!-- Section 1: General Settings -->
+          <section class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-cog"></i> 1. الإعدادات العامة والجدولة</h2>
+              <span>التوقيت المعتمد: Africa/Cairo</span>
+            </div>
+            <div style="margin-bottom: 14px;">
+              <label class="ct-toggle-item" style="background: #F7E8ED; border-color: #E9B8C7;">
+                <span>تفعيل ثيم الكريسماس عند النشر</span>
+                <input type="checkbox" id="ctEnabled" />
+              </label>
+            </div>
+            <div class="ct-form-grid">
+              <div class="ct-field">
+                <label for="ctStartAt">تاريخ ووقت البداية (اختياري)</label>
+                <input type="datetime-local" id="ctStartAt" />
+                <small>تُحسب بتوقيت القاهرة (+02:00). يُترك فارغاً للتفعيل المباشر.</small>
+              </div>
+              <div class="ct-field">
+                <label for="ctEndAt">تاريخ ووقت الانتهاء (اختياري)</label>
+                <input type="datetime-local" id="ctEndAt" />
+                <small>يتوقف الثيم تلقائياً فور حلول وقت الانتهاء.</small>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 2: Dandy Christmas 2.0 Realistic Snow & Visual Effects -->
+          <section class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-snowflake"></i> 2. بيئة الثلج الواقعي 2.0 والمؤثرات</h2>
+              <span>محرك @fluritheme/falling-snow v1.0.0 محلي (MIT) بدون شارات</span>
+            </div>
+
+            <!-- Master Snow Controls & Presets -->
+            <div class="ct-toggle-grid" style="margin-bottom: 12px;">
+              <label class="ct-toggle-item" style="background: #F7E8ED; border-color: #E9B8C7;"><span>تفعيل تساقط الثلج الواقعي</span><input type="checkbox" id="fxSnowEnabled" /></label>
+              <label class="ct-toggle-item"><span>تفعيل تراكم الثلج على العناصر</span><input type="checkbox" id="snAccEnabled" /></label>
+              <label class="ct-toggle-item"><span>تفعيل التفاعل (المؤشر / المسح / النقر)</span><input type="checkbox" id="snIntEnabled" /></label>
+              <label class="ct-toggle-item"><span>بريق ذهبي هادئ</span><input type="checkbox" id="fxSparkles" /></label>
+              <label class="ct-toggle-item"><span>زينة الهيدر الخفيفة</span><input type="checkbox" id="fxHeader" /></label>
+              <label class="ct-toggle-item"><span>زخارف أقسام الرئيسية</span><input type="checkbox" id="fxHome" /></label>
+              <label class="ct-toggle-item"><span>شارات المنتجات الموسمية</span><input type="checkbox" id="fxBadges" /></label>
+              <label class="ct-toggle-item"><span>البانر الموسمي / رسالة الترحيب</span><span style="display:inline-flex;gap:10px;"><input type="checkbox" id="fxBanner" title="البانر الموسمي" /><input type="checkbox" id="fxGreeting" title="رسالة الترحيب" /></span></label>
+            </div>
+
+            <div class="ct-subcard">
+              <div class="ct-subcard-title">
+                <span>أنماط الثلج الجاهزة (Presets)</span>
+                <button type="button" class="ct-btn" id="btnSnowReset" style="padding:5px 10px;font-size:0.74rem;"><i class="fas fa-undo"></i> إعادة ضبط الثلج</button>
+              </div>
+              <div class="ct-swatch-row" id="ctSnowPresetGrid">
+                <button type="button" class="ct-preset-card" data-snow-preset="gentle-dusting">
+                  <strong>Gentle Dusting</strong>
+                  <small style="color:#75666D;font-size:0.72rem;">تساقط خفيف وطبقة رقيقة</small>
+                </button>
+                <button type="button" class="ct-preset-card" data-snow-preset="winter-store">
+                  <strong>Winter Store (الافتراضي)</strong>
+                  <small style="color:#75666D;font-size:0.72rem;">متوازن وأنيق للمتجر</small>
+                </button>
+                <button type="button" class="ct-preset-card" data-snow-preset="christmas-wonderland">
+                  <strong>Christmas Wonderland</strong>
+                  <small style="color:#75666D;font-size:0.72rem;">عمق وتراكم أوضح ضمن الحدود</small>
+                </button>
+              </div>
+            </div>
+
+            <!-- Falling Snow Settings -->
+            <div class="ct-subcard">
+              <h3 class="ct-subcard-title"><span><i class="fas fa-wind"></i> إعدادات تساقط الثلج (3 طبقات عمق)</span></h3>
+              <div class="ct-form-grid">
+                <div class="ct-field">
+                  <label for="snAmount">شدة التساقط (0.2–1.8)</label>
+                  <div class="ct-range-row"><input type="range" id="snAmount" min="0.2" max="1.8" step="0.05" /><span class="ct-range-val" id="snAmountVal">1.00</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snSize">حجم الرقائق (0.6–1.5)</label>
+                  <div class="ct-range-row"><input type="range" id="snSize" min="0.6" max="1.5" step="0.05" /><span class="ct-range-val" id="snSizeVal">1.00</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snSpeed">سرعة التساقط (0.35–1.8)</label>
+                  <div class="ct-range-row"><input type="range" id="snSpeed" min="0.35" max="1.8" step="0.05" /><span class="ct-range-val" id="snSpeedVal">0.95</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snOpacity">الشفافية (0.15–1.0)</label>
+                  <div class="ct-range-row"><input type="range" id="snOpacity" min="0.15" max="1" step="0.02" /><span class="ct-range-val" id="snOpacityVal">0.82</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snWind">قوة الرياح الأفقية (0–0.9)</label>
+                  <div class="ct-range-row"><input type="range" id="snWind" min="0" max="0.9" step="0.02" /><span class="ct-range-val" id="snWindVal">0.28</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snWindDir">اتجاه الرياح</label>
+                  <select id="snWindDir">
+                    <option value="auto">انجراف طبيعي متغير (Auto)</option>
+                    <option value="left">نحو اليسار</option>
+                    <option value="right">نحو اليمين</option>
+                  </select>
+                </div>
+                <div class="ct-field">
+                  <label for="snStyle">شكل الرقائق</label>
+                  <select id="snStyle">
+                    <option value="mixed">مختلط (باودر ناعم + بلورات ثلج)</option>
+                    <option value="soft">رقائق باودر ناعمة</option>
+                    <option value="crystal">بلورات سداسية</option>
+                  </select>
+                </div>
+                <label class="ct-toggle-item" style="align-self:end;"><span>تباين العمق (خلفية/وسط/أمام)</span><input type="checkbox" id="snDepthVar" /></label>
+              </div>
+              <!-- Hidden legacy synced inputs for full backward compatibility -->
+              <input type="hidden" id="snowDesktop" value="34" />
+              <input type="hidden" id="snowTablet" value="20" />
+              <input type="hidden" id="snowMobile" value="12" />
+              <input type="hidden" id="snowSpeed" value="5" />
+              <input type="hidden" id="snowOpacity" value="0.82" />
+              <input type="hidden" id="snowStyle" value="mixed" />
+            </div>
+
+            <!-- Accumulation Settings -->
+            <div class="ct-subcard">
+              <div class="ct-subcard-title">
+                <span><i class="fas fa-layer-group"></i> إعدادات التراكم والذوبان</span>
+                <button type="button" class="ct-btn" id="btnSnowClearNow" style="padding:5px 10px;font-size:0.74rem;"><i class="fas fa-broom"></i> مسح التراكم بالمعاينة</button>
+              </div>
+              <div class="ct-form-grid">
+                <div class="ct-field">
+                  <label for="snAccDepth">العمق العام الأقصى (0–18px)</label>
+                  <div class="ct-range-row"><input type="range" id="snAccDepth" min="0" max="18" step="1" /><span class="ct-range-val" id="snAccDepthVal">10</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snAccSpeed">سرعة التراكم (0.3–2.0)</label>
+                  <div class="ct-range-row"><input type="range" id="snAccSpeed" min="0.3" max="2" step="0.05" /><span class="ct-range-val" id="snAccSpeedVal">1.00</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snMeltSec">زمن الذوبان التدريجي (ثانية، 0=بدون)</label>
+                  <div class="ct-range-row"><input type="range" id="snMeltSec" min="0" max="300" step="10" /><span class="ct-range-val" id="snMeltSecVal">90</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="snAutoClear">المسح التلقائي (ثانية، 0=معطل)</label>
+                  <div class="ct-range-row"><input type="range" id="snAutoClear" min="0" max="600" step="30" /><span class="ct-range-val" id="snAutoClearVal">0</span></div>
+                </div>
+                <label class="ct-toggle-item"><span>تراكم على الحافة السفلية للشاشة (Ground)</span><input type="checkbox" id="snGround" /></label>
+                <label class="ct-toggle-item"><span>الحفاظ على التراكم أثناء تحديثات الصفحة الآمنة</span><input type="checkbox" id="snPersist" /></label>
+              </div>
+            </div>
+
+            <!-- Surface Management (Fixed Safe Identifiers Only) -->
+            <div class="ct-subcard">
+              <h3 class="ct-subcard-title"><span><i class="fas fa-draw-polygon"></i> إدارة أسطح التراكم المعتمدة</span><small style="color:#75666D;font-weight:600;">معرّفات آمنة ثابتة بدون CSS selectors حرة</small></h3>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div class="ct-surface-row"><label><input type="checkbox" id="sfHeader" /> الهيدر (Header)</label><input type="range" id="sfHeaderDepth" min="0" max="10" step="1" /><span class="ct-range-val" id="sfHeaderDepthVal">6px</span></div>
+                <div class="ct-surface-row"><label><input type="checkbox" id="sfHero" /> الهيرو (Hero)</label><input type="range" id="sfHeroDepth" min="0" max="16" step="1" /><span class="ct-range-val" id="sfHeroDepthVal">10px</span></div>
+                <div class="ct-surface-row"><label><input type="checkbox" id="sfProductCards" /> بطاقات المنتجات</label><input type="range" id="sfProductCardsDepth" min="0" max="10" step="1" /><span class="ct-range-val" id="sfProductCardsDepthVal">5px</span></div>
+                <div class="ct-surface-row"><label><input type="checkbox" id="sfHeadings" /> عناوين الأقسام</label><input type="range" id="sfHeadingsDepth" min="0" max="8" step="1" /><span class="ct-range-val" id="sfHeadingsDepthVal">4px</span></div>
+                <div class="ct-surface-row"><label><input type="checkbox" id="sfPromoBanner" /> البانر الترويجي</label><input type="range" id="sfPromoBannerDepth" min="0" max="14" step="1" /><span class="ct-range-val" id="sfPromoBannerDepthVal">8px</span></div>
+                <div class="ct-surface-row"><label><input type="checkbox" id="sfFooter" /> الفوتر (Footer)</label><input type="range" id="sfFooterDepth" min="0" max="20" step="1" /><span class="ct-range-val" id="sfFooterDepthVal">12px</span></div>
+              </div>
+            </div>
+
+            <!-- Interactions Settings -->
+            <div class="ct-subcard">
+              <div class="ct-subcard-title">
+                <span><i class="fas fa-hand-sparkles"></i> التفاعل مع الثلج</span>
+                <button type="button" class="ct-btn" id="btnSnowGustNow" style="padding:5px 10px;font-size:0.74rem;"><i class="fas fa-wind"></i> اختبار هبّة رياح</button>
+              </div>
+              <div class="ct-toggle-grid" style="margin-bottom:12px;">
+                <label class="ct-toggle-item"><span>تحريك الرقائق بالمؤشر</span><input type="checkbox" id="intCursor" /></label>
+                <label class="ct-toggle-item"><span>مسح الثلج المتراكم بالماوس</span><input type="checkbox" id="intBrush" /></label>
+                <label class="ct-toggle-item"><span>مسح لطيف باللمس (بدون تعطيل التمرير)</span><input type="checkbox" id="intTouch" /></label>
+                <label class="ct-toggle-item"><span>هبّة هواء عند النقر الآمن</span><input type="checkbox" id="intGust" /></label>
+                <label class="ct-toggle-item"><span>تطاير محدود للثلج عند النقر الآمن</span><input type="checkbox" id="intBurst" /></label>
+              </div>
+              <div class="ct-form-grid">
+                <div class="ct-field">
+                  <label for="intBurstInt">شدة التطاير المحدود (0.2–2.0)</label>
+                  <div class="ct-range-row"><input type="range" id="intBurstInt" min="0.2" max="2" step="0.05" /><span class="ct-range-val" id="intBurstIntVal">0.95</span></div>
+                </div>
+                <div class="ct-field">
+                  <label for="intRadius">نطاق التفاعل (60–180px)</label>
+                  <div class="ct-range-row"><input type="range" id="intRadius" min="60" max="180" step="5" /><span class="ct-range-val" id="intRadiusVal">120</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Performance Controls -->
+            <div class="ct-subcard">
+              <h3 class="ct-subcard-title"><span><i class="fas fa-tachometer-alt"></i> الأداء وإتاحة الوصول</span></h3>
+              <div class="ct-toggle-grid" style="margin-bottom:10px;">
+                <label class="ct-toggle-item"><span>خفض تلقائي للجزيئات عند بطء الإطارات</span><input type="checkbox" id="pfAdaptive" /></label>
+                <label class="ct-toggle-item"><span>احترام prefers-reduced-motion</span><input type="checkbox" id="pfReduced" /></label>
+                <label class="ct-toggle-item"><span>إيقاف مؤقت عند إخفاء التبويب</span><input type="checkbox" id="pfPauseHidden" /></label>
+              </div>
+              <div class="ct-field" style="max-width:260px;">
+                <label for="pfMaxFps">الحد الأقصى للإطارات (24–60 FPS)</label>
+                <div class="ct-range-row"><input type="range" id="pfMaxFps" min="24" max="60" step="6" /><span class="ct-range-val" id="pfMaxFpsVal">60</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 3: Appearance (Approved Palette Only — No Raw CSS/JS) -->
+          <section class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-palette"></i> 3. المظهر (ضمن لوحة الألوان المعتمدة)</h2>
+              <span>بدون محرر CSS/JS حر لحماية استقرار المتجر</span>
+            </div>
+            <div class="ct-swatch-row" id="ctPresetGrid">
+              <button type="button" class="ct-preset-card" data-preset="winter-rose">
+                <div class="ct-preset-dots">
+                  <span style="background:#7A2948;"></span>
+                  <span style="background:#294B3D;"></span>
+                  <span style="background:#C6A46A;"></span>
+                </div>
+                <strong>Winter Rose (الافتراضي)</strong>
+              </button>
+              <button type="button" class="ct-preset-card" data-preset="pine-gold">
+                <div class="ct-preset-dots">
+                  <span style="background:#294B3D;"></span>
+                  <span style="background:#7A2948;"></span>
+                  <span style="background:#C6A46A;"></span>
+                </div>
+                <strong>Pine & Gold</strong>
+              </button>
+              <button type="button" class="ct-preset-card" data-preset="champagne-berry">
+                <div class="ct-preset-dots">
+                  <span style="background:#A83F63;"></span>
+                  <span style="background:#7A2948;"></span>
+                  <span style="background:#C6A46A;"></span>
+                </div>
+                <strong>Champagne Berry</strong>
+              </button>
+            </div>
+            <div class="ct-field" style="margin-top: 14px; max-width: 260px;">
+              <label for="ctIntensity">كثافة الطابع الموسمي</label>
+              <select id="ctIntensity">
+                <option value="subtle">هادئ جداً (Subtle)</option>
+                <option value="balanced">متوازن (Balanced)</option>
+                <option value="festive">احتفالي أنيق (Festive)</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Section 4: Display Locations -->
+          <section class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-map-marker-alt"></i> 4. أماكن العرض</h2>
+              <span>تحكم مستقل بكل موقع</span>
+            </div>
+            <div class="ct-toggle-grid">
+              <label class="ct-toggle-item"><span>شريط الإعلانات العلوي</span><input type="checkbox" id="plAnnouncement" /></label>
+              <label class="ct-toggle-item"><span>الهيدر (Header)</span><input type="checkbox" id="plHeader" /></label>
+              <label class="ct-toggle-item"><span>الهيرو (Hero)</span><input type="checkbox" id="plHero" /></label>
+              <label class="ct-toggle-item"><span>أقسام الصفحة الرئيسية</span><input type="checkbox" id="plSections" /></label>
+              <label class="ct-toggle-item"><span>بطاقات المنتجات</span><input type="checkbox" id="plProductCards" /></label>
+              <label class="ct-toggle-item"><span>صفحة تفاصيل المنتج</span><input type="checkbox" id="plProductDetail" /></label>
+              <label class="ct-toggle-item"><span>البانر الترويجي الموسمي</span><input type="checkbox" id="plPromoBanner" /></label>
+              <label class="ct-toggle-item"><span>الفوتر (Footer)</span><input type="checkbox" id="plFooter" /></label>
+            </div>
+          </section>
+
+          <!-- Section 5: Content Management (AR/EN) & Product Badges -->
+          <section class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-language"></i> 5. إدارة المحتوى (AR / EN) وشارات المنتجات</h2>
+              <span>لا يغيّر الأسعار أو الخصومات أبداً</span>
+            </div>
+            <div class="ct-lang-tabs">
+              <button type="button" class="ct-lang-tab active" data-lang="ar">العربية (AR)</button>
+              <button type="button" class="ct-lang-tab" data-lang="en">English (EN)</button>
+            </div>
+
+            <div id="ctContentAr" class="ct-form-grid">
+              <div class="ct-field"><label>عنوان رسالة الترحيب</label><input type="text" id="arGreetingTitle" /></div>
+              <div class="ct-field"><label>نص شريط الإعلان</label><input type="text" id="arAnnouncement" /></div>
+              <div class="ct-field" style="grid-column: 1 / -1;"><label>نص رسالة الترحيب</label><textarea id="arGreetingMsg"></textarea></div>
+              <div class="ct-field"><label>عنوان البانر الترويجي</label><input type="text" id="arBannerTitle" /></div>
+              <div class="ct-field"><label>نص زر البانر (CTA)</label><input type="text" id="arBannerCta" /></div>
+              <div class="ct-field" style="grid-column: 1 / -1;"><label>وصف البانر</label><textarea id="arBannerSub"></textarea></div>
+            </div>
+
+            <div id="ctContentEn" class="ct-form-grid" hidden dir="ltr">
+              <div class="ct-field"><label>Greeting Title</label><input type="text" id="enGreetingTitle" /></div>
+              <div class="ct-field"><label>Announcement Text</label><input type="text" id="enAnnouncement" /></div>
+              <div class="ct-field" style="grid-column: 1 / -1;"><label>Greeting Message</label><textarea id="enGreetingMsg"></textarea></div>
+              <div class="ct-field"><label>Promo Banner Title</label><input type="text" id="enBannerTitle" /></div>
+              <div class="ct-field"><label>Banner CTA Label</label><input type="text" id="enBannerCta" /></div>
+              <div class="ct-field" style="grid-column: 1 / -1;"><label>Promo Banner Subtitle</label><textarea id="enBannerSub"></textarea></div>
+            </div>
+
+            <div class="ct-form-grid" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #EAE0E4;">
+              <div class="ct-field">
+                <label for="ctBannerImageUrl">رابط صورة البانر (اختياري)</label>
+                <input type="url" id="ctBannerImageUrl" placeholder="https://..." dir="ltr" />
+              </div>
+              <div class="ct-field">
+                <label for="ctBannerCtaUrl">رابط زر البانر (داخلي أو https)</label>
+                <input type="text" id="ctBannerCtaUrl" placeholder="/all-products" dir="ltr" />
+              </div>
+            </div>
+
+            <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #EAE0E4;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <strong style="font-size: 0.88rem; color: #7A2948;">شارات المنتجات الموسمية (اختيارية بالمعرّف Product ID)</strong>
+                <button type="button" class="ct-btn" id="btnAddBadgeRow"><i class="fas fa-plus"></i> إضافة شارة</button>
+              </div>
+              <div id="ctBadgesContainer" class="ct-badge-list"></div>
+            </div>
+          </section>
+
+          <!-- Section 6: Device Profiles -->
+          <section class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-laptop"></i> 6. إعدادات وملفات الأجهزة</h2>
+              <span>حدود آمنة ثابتة لكل جهاز (48 / 28 / 16)</span>
+            </div>
+            <div class="ct-toggle-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+              <label class="ct-toggle-item"><span>سطح المكتب (Desktop)</span><input type="checkbox" id="devDesktop" /></label>
+              <label class="ct-toggle-item"><span>التابلت (Tablet)</span><input type="checkbox" id="devTablet" /></label>
+              <label class="ct-toggle-item"><span>الجوال (Mobile)</span><input type="checkbox" id="devMobile" /></label>
+            </div>
+            <div class="ct-device-grid">
+              <div class="ct-device-card">
+                <h4>Desktop (حد أقصى 48)</h4>
+                <label class="ct-mini-toggle"><span>ثلج مفعّل</span><input type="checkbox" id="sdDesktopOn" /></label>
+                <label class="ct-mini-toggle"><span>تراكم مفعّل</span><input type="checkbox" id="sdDesktopAcc" /></label>
+                <label class="ct-mini-toggle"><span>تفاعل مفعّل</span><input type="checkbox" id="sdDesktopInt" /></label>
+                <div class="ct-field"><label>أقصى رقاقات</label><div class="ct-range-row"><input type="range" id="sdDesktopFlakes" min="0" max="48" step="1" /><span class="ct-range-val" id="sdDesktopFlakesVal">34</span></div></div>
+                <div class="ct-field"><label>عمق التراكم (px)</label><div class="ct-range-row"><input type="range" id="sdDesktopDepth" min="2" max="18" step="1" /><span class="ct-range-val" id="sdDesktopDepthVal">10</span></div></div>
+              </div>
+              <div class="ct-device-card">
+                <h4>Tablet (حد أقصى 28)</h4>
+                <label class="ct-mini-toggle"><span>ثلج مفعّل</span><input type="checkbox" id="sdTabletOn" /></label>
+                <label class="ct-mini-toggle"><span>تراكم مفعّل</span><input type="checkbox" id="sdTabletAcc" /></label>
+                <label class="ct-mini-toggle"><span>تفاعل مفعّل</span><input type="checkbox" id="sdTabletInt" /></label>
+                <div class="ct-field"><label>أقصى رقاقات</label><div class="ct-range-row"><input type="range" id="sdTabletFlakes" min="0" max="28" step="1" /><span class="ct-range-val" id="sdTabletFlakesVal">20</span></div></div>
+                <div class="ct-field"><label>عمق التراكم (px)</label><div class="ct-range-row"><input type="range" id="sdTabletDepth" min="2" max="18" step="1" /><span class="ct-range-val" id="sdTabletDepthVal">8</span></div></div>
+              </div>
+              <div class="ct-device-card">
+                <h4>Mobile (حد أقصى 16)</h4>
+                <label class="ct-mini-toggle"><span>ثلج مفعّل</span><input type="checkbox" id="sdMobileOn" /></label>
+                <label class="ct-mini-toggle"><span>تراكم مفعّل</span><input type="checkbox" id="sdMobileAcc" /></label>
+                <label class="ct-mini-toggle"><span>تفاعل مفعّل</span><input type="checkbox" id="sdMobileInt" /></label>
+                <div class="ct-field"><label>أقصى رقاقات</label><div class="ct-range-row"><input type="range" id="sdMobileFlakes" min="0" max="16" step="1" /><span class="ct-range-val" id="sdMobileFlakesVal">12</span></div></div>
+                <div class="ct-field"><label>عمق التراكم (px)</label><div class="ct-range-row"><input type="range" id="sdMobileDepth" min="2" max="18" step="1" /><span class="ct-range-val" id="sdMobileDepthVal">6</span></div></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Section 7: Live Preview Column -->
+        <aside class="ct-preview-panel">
+          <div class="ct-card">
+            <div class="ct-card-head">
+              <h2><i class="fas fa-desktop"></i> 7. المعاينة الحية للمسودة</h2>
+              <span>دون نشر على المتجر الفعلي</span>
+            </div>
+            <div class="ct-preview-toolbar">
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="ct-btn active" id="btnPreviewDesktop"><i class="fas fa-desktop"></i> سطح المكتب</button>
+                <button type="button" class="ct-btn" id="btnPreviewMobile"><i class="fas fa-mobile-alt"></i> جوال</button>
+              </div>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="ct-btn" id="btnPreviewLangAr">AR</button>
+                <button type="button" class="ct-btn" id="btnPreviewLangEn">EN</button>
+                <button type="button" class="ct-btn" id="btnPreviewRefresh" title="إعادة تحميل المعاينة"><i class="fas fa-sync-alt"></i></button>
+              </div>
+            </div>
+            <div class="ct-preview-frame-wrap">
+              <iframe
+                id="ctPreviewIframe"
+                class="ct-preview-frame"
+                src="/?christmas_preview=1"
+                title="معاينة ثيم الكريسماس"
+              ></iframe>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="ctToast" class="ct-toast" role="status" aria-live="polite"></div>
+
+  <script is:inline>
+    (function () {
+      const PRESETS = {
+        'winter-rose': { primaryAccent: '#7A2948', secondaryAccent: '#294B3D', goldAccent: '#C6A46A', surfaceTint: '#FCF8F7' },
+        'pine-gold': { primaryAccent: '#294B3D', secondaryAccent: '#7A2948', goldAccent: '#C6A46A', surfaceTint: '#FCF8F7' },
+        'champagne-berry': { primaryAccent: '#A83F63', secondaryAccent: '#7A2948', goldAccent: '#C6A46A', surfaceTint: '#F7E8ED' }
+      };
+
+      const DEFAULT_STATE = {
+        id: 'christmas-winter-rose',
+        name: 'Dandy Christmas — Winter Rose',
+        enabled: false,
+        unpublished: true,
+        timezone: 'Africa/Cairo',
+        startAt: null,
+        endAt: null,
+        appearance: { preset: 'winter-rose', ...PRESETS['winter-rose'], intensity: 'balanced' },
+        effects: {
+          snowfall: { enabled: true, densityDesktop: 28, densityTablet: 18, densityMobile: 10, speed: 5, opacity: 0.72, style: 'mixed' },
+          headerDecoration: true, goldSparkles: true, homepageDecorations: true, productBadges: true, promoBanner: true, greetingBar: true
+        },
+        placements: {
+          announcementBar: true, header: true, hero: true, homepageSections: true, productCards: true, productDetail: true, promoBanner: true, footer: true
+        },
+        devices: { desktop: true, tablet: true, mobile: true },
+        content: {
+          ar: {
+            greetingTitle: 'موسم شتاء داندي',
+            greetingMessage: 'أجواء دافئة وهدايا مختارة بعناية من Dandy Cosmetics',
+            announcementText: 'إصدارات شتاء داندي — هدايا أنيقة تناسب الموسم',
+            bannerTitle: 'سحر الشتاء مع لمسة الورد الدافئ',
+            bannerSubtitle: 'اكتشفي اختيارات داندي الموسمية للهدايا والعناية اليومية.',
+            bannerCtaLabel: 'تسوقي المختارات',
+            defaultBadgeLabel: 'إصدار الكريسماس'
+          },
+          en: {
+            greetingTitle: 'Dandy Winter Season',
+            greetingMessage: 'Warm seasonal accents and curated gift picks from Dandy Cosmetics',
+            announcementText: 'Dandy Winter Rose — Thoughtful seasonal picks & gift ideas',
+            bannerTitle: 'Winter Magic in Warm Rose',
+            bannerSubtitle: 'Explore Dandy Cosmetics seasonal gift picks and daily care essentials.',
+            bannerCtaLabel: 'Explore Picks',
+            defaultBadgeLabel: 'Christmas Edition'
+          },
+          bannerImageUrl: '',
+          bannerCtaUrl: '/all-products'
+        },
+        productBadges: [],
+        snow: {
+          enabled: true,
+          preset: 'winter-store',
+          fall: { amount: 1, size: 1, speed: 0.95, windStrength: 0.28, windDirection: 'auto', opacity: 0.82, style: 'mixed', depthVariation: true },
+          accumulation: { enabled: true, depth: 10, speed: 1, meltSeconds: 90, ground: true, persist: false, autoClearSeconds: 0 },
+          interactions: { enabled: true, cursorStir: true, brushOff: true, touchBrush: true, clickGust: true, clickBurst: true, burstIntensity: 0.95, interactionRadius: 120 },
+          surfaces: {
+            header: { enabled: true, depth: 6 },
+            hero: { enabled: true, depth: 10 },
+            productCards: { enabled: true, depth: 5 },
+            sectionHeadings: { enabled: true, depth: 4 },
+            promoBanner: { enabled: true, depth: 8 },
+            footer: { enabled: true, depth: 12 }
+          },
+          devices: {
+            desktop: { enabled: true, maxFlakes: 34, accumulation: true, depth: 10, interactive: true },
+            tablet: { enabled: true, maxFlakes: 20, accumulation: true, depth: 8, interactive: true },
+            mobile: { enabled: true, maxFlakes: 12, accumulation: true, depth: 6, interactive: true }
+          },
+          performance: { adaptive: true, respectReducedMotion: true, pauseWhenHidden: true, maxFps: 60 }
+        }
+      };
+
+      const SNOW_PRESETS = {
+        'gentle-dusting': { amount: 0.65, size: 0.85, speed: 0.72, windStrength: 0.15, opacity: 0.65, depth: 6, desktopFlakes: 20, tabletFlakes: 12, mobileFlakes: 8, burstIntensity: 0.6 },
+        'winter-store': { amount: 1.0, size: 1.0, speed: 0.95, windStrength: 0.28, opacity: 0.82, depth: 10, desktopFlakes: 34, tabletFlakes: 20, mobileFlakes: 12, burstIntensity: 0.95 },
+        'christmas-wonderland': { amount: 1.35, size: 1.15, speed: 1.1, windStrength: 0.4, opacity: 0.92, depth: 13, desktopFlakes: 48, tabletFlakes: 28, mobileFlakes: 16, burstIntensity: 1.25 }
+      };
+
+      let workingDraft = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      let savedDraftSnapshot = JSON.stringify(workingDraft);
+      let publishedState = null;
+      let serverStatus = 'disabled';
+      let currentUser = null;
+      let toastTimer = null;
+      let previewLang = 'ar';
+
+      function $(id) { return document.getElementById(id); }
+
+      function showToast(msg, type) {
+        const el = $('ctToast');
+        if (!el) return;
+        if (toastTimer) clearTimeout(toastTimer);
+        el.textContent = msg;
+        el.className = 'ct-toast show ' + (type || '');
+        toastTimer = setTimeout(() => { el.className = 'ct-toast'; }, 3600);
+      }
+
+      function isoToLocalInput(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      function localInputToCairoIso(val) {
+        if (!val) return null;
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(val)) {
+          return val + ':00+02:00';
+        }
+        return val;
+      }
+
+      function syncBadgesUI() {
+        const wrap = $('ctBadgesContainer');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        const list = Array.isArray(workingDraft.productBadges) ? workingDraft.productBadges : [];
+        if (list.length === 0) {
+          const empty = document.createElement('p');
+          empty.style.cssText = 'font-size:0.8rem;color:#75666D;margin:6px 0 0;';
+          empty.textContent = 'لا توجد شارات مضافة حالياً. أضيفي معرّف منتج لإظهار شارة موسمية غير سعرية.';
+          wrap.appendChild(empty);
+          return;
+        }
+        list.forEach((b, idx) => {
+          const row = document.createElement('div');
+          row.className = 'ct-badge-row';
+
+          const idInput = document.createElement('input');
+          idInput.type = 'text';
+          idInput.placeholder = 'Product ID';
+          idInput.value = b.productId || '';
+          idInput.addEventListener('input', () => { b.productId = idInput.value.trim(); markDirty(); });
+
+          const arInput = document.createElement('input');
+          arInput.type = 'text';
+          arInput.placeholder = 'النص بالعربية';
+          arInput.value = b.labelAr || '';
+          arInput.addEventListener('input', () => { b.labelAr = arInput.value; markDirty(); });
+
+          const enInput = document.createElement('input');
+          enInput.type = 'text';
+          enInput.placeholder = 'English Label';
+          enInput.value = b.labelEn || '';
+          enInput.addEventListener('input', () => { b.labelEn = enInput.value; markDirty(); });
+
+          const toneSel = document.createElement('select');
+          [['berry', 'Berry'], ['pine', 'Pine'], ['gold', 'Gold']].forEach(([val, label]) => {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = label;
+            if ((b.tone || 'berry') === val) opt.selected = true;
+            toneSel.appendChild(opt);
+          });
+          toneSel.addEventListener('change', () => { b.tone = toneSel.value; markDirty(); });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'ct-btn ct-btn-danger';
+          delBtn.style.padding = '6px 10px';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => {
+            workingDraft.productBadges.splice(idx, 1);
+            syncBadgesUI();
+            markDirty();
+          });
+
+          row.append(idInput, arInput, enInput, toneSel, delBtn);
+          wrap.appendChild(row);
+        });
+      }
+
+      function ensureSnowObj(s) {
+        if (!s.snow || typeof s.snow !== 'object') {
+          s.snow = JSON.parse(JSON.stringify(DEFAULT_STATE.snow));
+        }
+        return s.snow;
+      }
+
+      function populateForm(state) {
+        const s = state || DEFAULT_STATE;
+        const sn = ensureSnowObj(s);
+        $('ctEnabled').checked = s.enabled === true;
+        $('ctStartAt').value = isoToLocalInput(s.startAt);
+        $('ctEndAt').value = isoToLocalInput(s.endAt);
+
+        $('fxSnowEnabled').checked = Boolean(sn.enabled ?? s.effects?.snowfall?.enabled);
+        $('snAccEnabled').checked = Boolean(sn.accumulation?.enabled);
+        $('snIntEnabled').checked = Boolean(sn.interactions?.enabled);
+        $('fxHeader').checked = Boolean(s.effects?.headerDecoration);
+        $('fxSparkles').checked = Boolean(s.effects?.goldSparkles);
+        $('fxHome').checked = Boolean(s.effects?.homepageDecorations);
+        $('fxBadges').checked = Boolean(s.effects?.productBadges);
+        $('fxBanner').checked = Boolean(s.effects?.promoBanner);
+        $('fxGreeting').checked = Boolean(s.effects?.greetingBar);
+
+        const activeSnowPreset = sn.preset || 'winter-store';
+        document.querySelectorAll('#ctSnowPresetGrid .ct-preset-card').forEach((btn) => {
+          btn.classList.toggle('selected', btn.getAttribute('data-snow-preset') === activeSnowPreset);
+        });
+
+        const setRange = (id, val, suffix = '', fixed = null) => {
+          const el = $(id);
+          const lbl = $(id + 'Val');
+          if (el) el.value = val;
+          if (lbl) lbl.textContent = (fixed !== null ? Number(val).toFixed(fixed) : String(val)) + suffix;
+        };
+
+        setRange('snAmount', sn.fall?.amount ?? 1, '', 2);
+        setRange('snSize', sn.fall?.size ?? 1, '', 2);
+        setRange('snSpeed', sn.fall?.speed ?? 0.95, '', 2);
+        setRange('snOpacity', sn.fall?.opacity ?? 0.82, '', 2);
+        setRange('snWind', sn.fall?.windStrength ?? 0.28, '', 2);
+        $('snWindDir').value = sn.fall?.windDirection || 'auto';
+        $('snStyle').value = sn.fall?.style || 'mixed';
+        $('snDepthVar').checked = sn.fall?.depthVariation !== false;
+
+        setRange('snAccDepth', sn.accumulation?.depth ?? 10);
+        setRange('snAccSpeed', sn.accumulation?.speed ?? 1, '', 2);
+        setRange('snMeltSec', sn.accumulation?.meltSeconds ?? 90);
+        setRange('snAutoClear', sn.accumulation?.autoClearSeconds ?? 0);
+        $('snGround').checked = sn.accumulation?.ground !== false;
+        $('snPersist').checked = Boolean(sn.accumulation?.persist);
+
+        $('sfHeader').checked = sn.surfaces?.header?.enabled !== false;
+        setRange('sfHeaderDepth', sn.surfaces?.header?.depth ?? 6, 'px');
+        $('sfHero').checked = sn.surfaces?.hero?.enabled !== false;
+        setRange('sfHeroDepth', sn.surfaces?.hero?.depth ?? 10, 'px');
+        $('sfProductCards').checked = sn.surfaces?.productCards?.enabled !== false;
+        setRange('sfProductCardsDepth', sn.surfaces?.productCards?.depth ?? 5, 'px');
+        $('sfHeadings').checked = sn.surfaces?.sectionHeadings?.enabled !== false;
+        setRange('sfHeadingsDepth', sn.surfaces?.sectionHeadings?.depth ?? 4, 'px');
+        $('sfPromoBanner').checked = sn.surfaces?.promoBanner?.enabled !== false;
+        setRange('sfPromoBannerDepth', sn.surfaces?.promoBanner?.depth ?? 8, 'px');
+        $('sfFooter').checked = sn.surfaces?.footer?.enabled !== false;
+        setRange('sfFooterDepth', sn.surfaces?.footer?.depth ?? 12, 'px');
+
+        $('intCursor').checked = sn.interactions?.cursorStir !== false;
+        $('intBrush').checked = sn.interactions?.brushOff !== false;
+        $('intTouch').checked = sn.interactions?.touchBrush !== false;
+        $('intGust').checked = sn.interactions?.clickGust !== false;
+        $('intBurst').checked = sn.interactions?.clickBurst !== false;
+        setRange('intBurstInt', sn.interactions?.burstIntensity ?? 0.95, '', 2);
+        setRange('intRadius', sn.interactions?.interactionRadius ?? 120);
+
+        $('pfAdaptive').checked = sn.performance?.adaptive !== false;
+        $('pfReduced').checked = sn.performance?.respectReducedMotion !== false;
+        $('pfPauseHidden').checked = sn.performance?.pauseWhenHidden !== false;
+        setRange('pfMaxFps', sn.performance?.maxFps ?? 60);
+
+        const activePreset = s.appearance?.preset || 'winter-rose';
+        document.querySelectorAll('#ctPresetGrid .ct-preset-card').forEach((btn) => {
+          btn.classList.toggle('selected', btn.getAttribute('data-preset') === activePreset);
+        });
+        $('ctIntensity').value = s.appearance?.intensity || 'balanced';
+
+        $('plAnnouncement').checked = Boolean(s.placements?.announcementBar);
+        $('plHeader').checked = Boolean(s.placements?.header);
+        $('plHero').checked = Boolean(s.placements?.hero);
+        $('plSections').checked = Boolean(s.placements?.homepageSections);
+        $('plProductCards').checked = Boolean(s.placements?.productCards);
+        $('plProductDetail').checked = Boolean(s.placements?.productDetail);
+        $('plPromoBanner').checked = Boolean(s.placements?.promoBanner);
+        $('plFooter').checked = Boolean(s.placements?.footer);
+
+        $('devDesktop').checked = s.devices?.desktop !== false;
+        $('devTablet').checked = s.devices?.tablet !== false;
+        $('devMobile').checked = s.devices?.mobile !== false;
+
+        $('sdDesktopOn').checked = sn.devices?.desktop?.enabled !== false;
+        $('sdDesktopAcc').checked = sn.devices?.desktop?.accumulation !== false;
+        $('sdDesktopInt').checked = sn.devices?.desktop?.interactive !== false;
+        setRange('sdDesktopFlakes', sn.devices?.desktop?.maxFlakes ?? 34);
+        setRange('sdDesktopDepth', sn.devices?.desktop?.depth ?? 10);
+
+        $('sdTabletOn').checked = sn.devices?.tablet?.enabled !== false;
+        $('sdTabletAcc').checked = sn.devices?.tablet?.accumulation !== false;
+        $('sdTabletInt').checked = sn.devices?.tablet?.interactive !== false;
+        setRange('sdTabletFlakes', sn.devices?.tablet?.maxFlakes ?? 20);
+        setRange('sdTabletDepth', sn.devices?.tablet?.depth ?? 8);
+
+        $('sdMobileOn').checked = sn.devices?.mobile?.enabled !== false;
+        $('sdMobileAcc').checked = sn.devices?.mobile?.accumulation !== false;
+        $('sdMobileInt').checked = sn.devices?.mobile?.interactive !== false;
+        setRange('sdMobileFlakes', sn.devices?.mobile?.maxFlakes ?? 12);
+        setRange('sdMobileDepth', sn.devices?.mobile?.depth ?? 6);
+
+        $('arGreetingTitle').value = s.content?.ar?.greetingTitle || '';
+        $('arAnnouncement').value = s.content?.ar?.announcementText || '';
+        $('arGreetingMsg').value = s.content?.ar?.greetingMessage || '';
+        $('arBannerTitle').value = s.content?.ar?.bannerTitle || '';
+        $('arBannerCta').value = s.content?.ar?.bannerCtaLabel || '';
+        $('arBannerSub').value = s.content?.ar?.bannerSubtitle || '';
+
+        $('enGreetingTitle').value = s.content?.en?.greetingTitle || '';
+        $('enAnnouncement').value = s.content?.en?.announcementText || '';
+        $('enGreetingMsg').value = s.content?.en?.greetingMessage || '';
+        $('enBannerTitle').value = s.content?.en?.bannerTitle || '';
+        $('enBannerCta').value = s.content?.en?.bannerCtaLabel || '';
+        $('enBannerSub').value = s.content?.en?.bannerSubtitle || '';
+
+        $('ctBannerImageUrl').value = s.content?.bannerImageUrl || '';
+        $('ctBannerCtaUrl').value = s.content?.bannerCtaUrl || '/all-products';
+
+        syncBadgesUI();
+        updateStatusBadges();
+      }
+
+      function readFormIntoDraft() {
+        const sn = ensureSnowObj(workingDraft);
+        workingDraft.enabled = $('ctEnabled').checked;
+        workingDraft.startAt = localInputToCairoIso($('ctStartAt').value);
+        workingDraft.endAt = localInputToCairoIso($('ctEndAt').value);
+
+        sn.enabled = $('fxSnowEnabled').checked;
+        sn.fall.amount = Number($('snAmount').value);
+        sn.fall.size = Number($('snSize').value);
+        sn.fall.speed = Number($('snSpeed').value);
+        sn.fall.opacity = Number($('snOpacity').value);
+        sn.fall.windStrength = Number($('snWind').value);
+        sn.fall.windDirection = $('snWindDir').value;
+        sn.fall.style = $('snStyle').value;
+        sn.fall.depthVariation = $('snDepthVar').checked;
+
+        sn.accumulation.enabled = $('snAccEnabled').checked;
+        sn.accumulation.depth = Number($('snAccDepth').value);
+        sn.accumulation.speed = Number($('snAccSpeed').value);
+        sn.accumulation.meltSeconds = Number($('snMeltSec').value);
+        sn.accumulation.autoClearSeconds = Number($('snAutoClear').value);
+        sn.accumulation.ground = $('snGround').checked;
+        sn.accumulation.persist = $('snPersist').checked;
+
+        sn.surfaces.header = { enabled: $('sfHeader').checked, depth: Number($('sfHeaderDepth').value) };
+        sn.surfaces.hero = { enabled: $('sfHero').checked, depth: Number($('sfHeroDepth').value) };
+        sn.surfaces.productCards = { enabled: $('sfProductCards').checked, depth: Number($('sfProductCardsDepth').value) };
+        sn.surfaces.sectionHeadings = { enabled: $('sfHeadings').checked, depth: Number($('sfHeadingsDepth').value) };
+        sn.surfaces.promoBanner = { enabled: $('sfPromoBanner').checked, depth: Number($('sfPromoBannerDepth').value) };
+        sn.surfaces.footer = { enabled: $('sfFooter').checked, depth: Number($('sfFooterDepth').value) };
+
+        sn.interactions.enabled = $('snIntEnabled').checked;
+        sn.interactions.cursorStir = $('intCursor').checked;
+        sn.interactions.brushOff = $('intBrush').checked;
+        sn.interactions.touchBrush = $('intTouch').checked;
+        sn.interactions.clickGust = $('intGust').checked;
+        sn.interactions.clickBurst = $('intBurst').checked;
+        sn.interactions.burstIntensity = Number($('intBurstInt').value);
+        sn.interactions.interactionRadius = Number($('intRadius').value);
+
+        sn.devices.desktop = {
+          enabled: $('sdDesktopOn').checked,
+          accumulation: $('sdDesktopAcc').checked,
+          interactive: $('sdDesktopInt').checked,
+          maxFlakes: Number($('sdDesktopFlakes').value),
+          depth: Number($('sdDesktopDepth').value)
+        };
+        sn.devices.tablet = {
+          enabled: $('sdTabletOn').checked,
+          accumulation: $('sdTabletAcc').checked,
+          interactive: $('sdTabletInt').checked,
+          maxFlakes: Number($('sdTabletFlakes').value),
+          depth: Number($('sdTabletDepth').value)
+        };
+        sn.devices.mobile = {
+          enabled: $('sdMobileOn').checked,
+          accumulation: $('sdMobileAcc').checked,
+          interactive: $('sdMobileInt').checked,
+          maxFlakes: Number($('sdMobileFlakes').value),
+          depth: Number($('sdMobileDepth').value)
+        };
+
+        sn.performance = {
+          adaptive: $('pfAdaptive').checked,
+          respectReducedMotion: $('pfReduced').checked,
+          pauseWhenHidden: $('pfPauseHidden').checked,
+          maxFps: Number($('pfMaxFps').value)
+        };
+
+        // Keep legacy effects.snowfall mirrored for backward compatibility
+        workingDraft.effects.snowfall.enabled = sn.enabled;
+        workingDraft.effects.snowfall.densityDesktop = sn.devices.desktop.maxFlakes;
+        workingDraft.effects.snowfall.densityTablet = sn.devices.tablet.maxFlakes;
+        workingDraft.effects.snowfall.densityMobile = sn.devices.mobile.maxFlakes;
+        workingDraft.effects.snowfall.speed = Math.max(1, Math.min(10, Math.round(sn.fall.speed * 5.5)));
+        workingDraft.effects.snowfall.opacity = sn.fall.opacity;
+        workingDraft.effects.snowfall.style = sn.fall.style === 'soft' ? 'dots' : sn.fall.style === 'crystal' ? 'flakes' : 'mixed';
+
+        workingDraft.effects.headerDecoration = $('fxHeader').checked;
+        workingDraft.effects.goldSparkles = $('fxSparkles').checked;
+        workingDraft.effects.homepageDecorations = $('fxHome').checked;
+        workingDraft.effects.productBadges = $('fxBadges').checked;
+        workingDraft.effects.promoBanner = $('fxBanner').checked;
+        workingDraft.effects.greetingBar = $('fxGreeting').checked;
+
+        workingDraft.appearance.intensity = $('ctIntensity').value;
+
+        workingDraft.placements.announcementBar = $('plAnnouncement').checked;
+        workingDraft.placements.header = $('plHeader').checked;
+        workingDraft.placements.hero = $('plHero').checked;
+        workingDraft.placements.homepageSections = $('plSections').checked;
+        workingDraft.placements.productCards = $('plProductCards').checked;
+        workingDraft.placements.productDetail = $('plProductDetail').checked;
+        workingDraft.placements.promoBanner = $('plPromoBanner').checked;
+        workingDraft.placements.footer = $('plFooter').checked;
+
+        workingDraft.devices.desktop = $('devDesktop').checked;
+        workingDraft.devices.tablet = $('devTablet').checked;
+        workingDraft.devices.mobile = $('devMobile').checked;
+
+        workingDraft.content.ar.greetingTitle = $('arGreetingTitle').value;
+        workingDraft.content.ar.announcementText = $('arAnnouncement').value;
+        workingDraft.content.ar.greetingMessage = $('arGreetingMsg').value;
+        workingDraft.content.ar.bannerTitle = $('arBannerTitle').value;
+        workingDraft.content.ar.bannerCtaLabel = $('arBannerCta').value;
+        workingDraft.content.ar.bannerSubtitle = $('arBannerSub').value;
+
+        workingDraft.content.en.greetingTitle = $('enGreetingTitle').value;
+        workingDraft.content.en.announcementText = $('enAnnouncement').value;
+        workingDraft.content.en.greetingMessage = $('enGreetingMsg').value;
+        workingDraft.content.en.bannerTitle = $('enBannerTitle').value;
+        workingDraft.content.en.bannerCtaLabel = $('enBannerCta').value;
+        workingDraft.content.en.bannerSubtitle = $('enBannerSub').value;
+
+        workingDraft.content.bannerImageUrl = $('ctBannerImageUrl').value.trim();
+        workingDraft.content.bannerCtaUrl = $('ctBannerCtaUrl').value.trim() || '/all-products';
+      }
+
+      function updateStatusBadges() {
+        const statusLabels = {
+          active: 'المتجر: نشط الآن',
+          scheduled: 'المتجر: مجدول',
+          expired: 'المتجر: منتهي',
+          disabled: 'المتجر: معطل',
+          unpublished: 'المتجر: تم إيقافه',
+          invalid: 'المتجر: تواريخ غير صالحة'
+        };
+        const stEl = $('ctStoreStatusBadge');
+        stEl.className = 'ct-badge ' + (serverStatus || 'disabled');
+        stEl.textContent = statusLabels[serverStatus] || statusLabels.disabled;
+
+        const pubEl = $('ctPublishedBadge');
+        if (publishedState && publishedState.publishedAt) {
+          pubEl.className = publishedState.enabled && !publishedState.unpublished ? 'ct-badge active' : 'ct-badge expired';
+          pubEl.textContent = publishedState.enabled && !publishedState.unpublished ? 'نسخة منشورة متاحة' : 'منشور (متوقف)';
+        } else {
+          pubEl.className = 'ct-badge expired';
+          pubEl.textContent = 'لا توجد نسخة منشورة';
+        }
+
+        const isUnsaved = JSON.stringify(workingDraft) !== savedDraftSnapshot;
+        const drEl = $('ctDraftStateBadge');
+        drEl.className = isUnsaved ? 'ct-badge unsaved' : 'ct-badge draft';
+        drEl.textContent = isUnsaved ? 'تعديلات محلية غير محفوظة' : 'المسودة محفوظة';
+      }
+
+      function sendPreviewUpdate() {
+        const frame = $('ctPreviewIframe');
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage(
+            { type: 'CHRISTMAS_PREVIEW_UPDATE', payload: workingDraft },
+            window.location.origin
+          );
+        } catch (e) {}
+      }
+
+      function markDirty() {
+        readFormIntoDraft();
+        updateStatusBadges();
+        sendPreviewUpdate();
+      }
+
+      async function apiFetch(method, body) {
+        if (!currentUser) throw new Error('غير مصرح');
+        const token = await currentUser.getIdToken();
+        const res = await fetch('/api/christmas-theme/admin', {
+          method,
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          ...(body ? { body: JSON.stringify(body) } : {})
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+          throw new Error(data.message || data.error || 'فشل الطلب');
+        }
+        return data;
+      }
+
+      async function loadThemeState() {
+        try {
+          const data = await apiFetch('GET');
+          workingDraft = data.draft || JSON.parse(JSON.stringify(DEFAULT_STATE));
+          publishedState = data.published || null;
+          serverStatus = data.status || 'disabled';
+          savedDraftSnapshot = JSON.stringify(workingDraft);
+          populateForm(workingDraft);
+          sendPreviewUpdate();
+        } catch (err) {
+          showToast('تعذر تحميل الإعدادات من الخادم: ' + err.message, 'error');
+          populateForm(workingDraft);
+        }
+      }
+
+      function sendSnowAction(action) {
+        const frame = $('ctPreviewIframe');
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage(
+            { type: 'CHRISTMAS_SNOW_ACTION', action },
+            window.location.origin
+          );
+        } catch (e) {}
+      }
+
+      function bindEvents() {
+        const rangeLabels = {
+          snAmount: ['', 2], snSize: ['', 2], snSpeed: ['', 2], snOpacity: ['', 2], snWind: ['', 2],
+          snAccDepth: ['', null], snAccSpeed: ['', 2], snMeltSec: ['', null], snAutoClear: ['', null],
+          sfHeaderDepth: ['px', null], sfHeroDepth: ['px', null], sfProductCardsDepth: ['px', null],
+          sfHeadingsDepth: ['px', null], sfPromoBannerDepth: ['px', null], sfFooterDepth: ['px', null],
+          intBurstInt: ['', 2], intRadius: ['', null], pfMaxFps: ['', null],
+          sdDesktopFlakes: ['', null], sdDesktopDepth: ['', null],
+          sdTabletFlakes: ['', null], sdTabletDepth: ['', null],
+          sdMobileFlakes: ['', null], sdMobileDepth: ['', null]
+        };
+
+        document.querySelectorAll('#ctDashboardContent input, #ctDashboardContent select, #ctDashboardContent textarea').forEach((el) => {
+          el.addEventListener('input', () => {
+            const meta = rangeLabels[el.id];
+            if (meta) {
+              const lbl = $(el.id + 'Val');
+              if (lbl) lbl.textContent = (meta[1] !== null ? Number(el.value).toFixed(meta[1]) : el.value) + meta[0];
+            }
+            markDirty();
+          });
+          el.addEventListener('change', markDirty);
+        });
+
+        document.querySelectorAll('#ctSnowPresetGrid .ct-preset-card').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.getAttribute('data-snow-preset');
+            const cfg = SNOW_PRESETS[p];
+            if (!cfg) return;
+            const sn = ensureSnowObj(workingDraft);
+            sn.preset = p;
+            sn.fall.amount = cfg.amount;
+            sn.fall.size = cfg.size;
+            sn.fall.speed = cfg.speed;
+            sn.fall.windStrength = cfg.windStrength;
+            sn.fall.opacity = cfg.opacity;
+            sn.accumulation.depth = cfg.depth;
+            sn.interactions.burstIntensity = cfg.burstIntensity;
+            sn.devices.desktop.maxFlakes = cfg.desktopFlakes;
+            sn.devices.tablet.maxFlakes = cfg.tabletFlakes;
+            sn.devices.mobile.maxFlakes = cfg.mobileFlakes;
+            populateForm(workingDraft);
+            sendPreviewUpdate();
+            showToast('تم تطبيق نمط الثلج: ' + p, 'success');
+          });
+        });
+
+        $('btnSnowReset').addEventListener('click', () => {
+          workingDraft.snow = JSON.parse(JSON.stringify(DEFAULT_STATE.snow));
+          populateForm(workingDraft);
+          sendPreviewUpdate();
+          showToast('تمت إعادة ضبط إعدادات الثلج للقيم الافتراضية', 'success');
+        });
+
+        $('btnSnowClearNow').addEventListener('click', () => {
+          sendSnowAction('clear');
+          showToast('تم مسح الثلج المتراكم في المعاينة', 'success');
+        });
+
+        $('btnSnowGustNow').addEventListener('click', () => {
+          sendSnowAction('gust');
+          showToast('تم إطلاق هبّة رياح في المعاينة', 'success');
+        });
+
+        document.querySelectorAll('#ctPresetGrid .ct-preset-card').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.getAttribute('data-preset');
+            if (!PRESETS[p]) return;
+            workingDraft.appearance.preset = p;
+            Object.assign(workingDraft.appearance, PRESETS[p]);
+            document.querySelectorAll('#ctPresetGrid .ct-preset-card').forEach((b) => {
+              b.classList.toggle('selected', b === btn);
+            });
+            markDirty();
+          });
+        });
+
+        document.querySelectorAll('.ct-lang-tab').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const lang = tab.getAttribute('data-lang');
+            document.querySelectorAll('.ct-lang-tab').forEach((t) => t.classList.toggle('active', t === tab));
+            $('ctContentAr').hidden = lang !== 'ar';
+            $('ctContentEn').hidden = lang !== 'en';
+          });
+        });
+
+        $('btnAddBadgeRow').addEventListener('click', () => {
+          if (!Array.isArray(workingDraft.productBadges)) workingDraft.productBadges = [];
+          workingDraft.productBadges.push({
+            productId: '',
+            labelAr: 'إصدار الكريسماس',
+            labelEn: 'Christmas Edition',
+            tone: 'berry'
+          });
+          syncBadgesUI();
+          markDirty();
+        });
+
+        $('btnPreviewDesktop').addEventListener('click', () => {
+          $('ctPreviewIframe').classList.remove('is-mobile');
+        });
+        $('btnPreviewMobile').addEventListener('click', () => {
+          $('ctPreviewIframe').classList.add('is-mobile');
+        });
+        $('btnPreviewLangAr').addEventListener('click', () => {
+          previewLang = 'ar';
+          $('ctPreviewIframe').src = '/?christmas_preview=1';
+        });
+        $('btnPreviewLangEn').addEventListener('click', () => {
+          previewLang = 'en';
+          $('ctPreviewIframe').src = '/en/?christmas_preview=1';
+        });
+        $('btnPreviewRefresh').addEventListener('click', () => {
+          $('ctPreviewIframe').src = previewLang === 'en' ? '/en/?christmas_preview=1' : '/?christmas_preview=1';
+        });
+        $('btnCtPreviewDraft').addEventListener('click', () => {
+          readFormIntoDraft();
+          sendPreviewUpdate();
+          showToast('تم تحديث المعاينة الحية للمسودة دون نشر', 'success');
+        });
+
+        window.addEventListener('message', (event) => {
+          if (event.origin !== window.location.origin) return;
+          if (event.data && event.data.type === 'CHRISTMAS_PREVIEW_READY') {
+            sendPreviewUpdate();
+          }
+        });
+
+        $('btnCtSaveDraft').addEventListener('click', async () => {
+          readFormIntoDraft();
+          try {
+            const data = await apiFetch('POST', { action: 'save_draft', themeData: workingDraft });
+            workingDraft = data.draft || workingDraft;
+            savedDraftSnapshot = JSON.stringify(workingDraft);
+            updateStatusBadges();
+            showToast(data.message || 'تم حفظ المسودة بنجاح', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        $('btnCtPublish').addEventListener('click', async () => {
+          readFormIntoDraft();
+          try {
+            const data = await apiFetch('POST', { action: 'publish', themeData: workingDraft });
+            workingDraft = data.draft || workingDraft;
+            publishedState = data.published || publishedState;
+            serverStatus = data.status || 'active';
+            savedDraftSnapshot = JSON.stringify(workingDraft);
+            updateStatusBadges();
+            showToast(data.message || 'تم النشر بنجاح', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        $('btnCtRestore').addEventListener('click', async () => {
+          try {
+            const data = await apiFetch('POST', { action: 'restore_published' });
+            workingDraft = data.draft || workingDraft;
+            savedDraftSnapshot = JSON.stringify(workingDraft);
+            populateForm(workingDraft);
+            sendPreviewUpdate();
+            showToast(data.message || 'تمت استعادة النسخة المنشورة', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        $('btnCtUnpublish').addEventListener('click', async () => {
+          try {
+            const data = await apiFetch('POST', { action: 'unpublish' });
+            workingDraft = data.draft || workingDraft;
+            publishedState = data.published || publishedState;
+            serverStatus = 'unpublished';
+            savedDraftSnapshot = JSON.stringify(workingDraft);
+            populateForm(workingDraft);
+            sendPreviewUpdate();
+            showToast(data.message || 'تم إيقاف الثيم فوراً', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      }
+
+      bindEvents();
+
+      if (window.auth && typeof window.auth.onAuthStateChanged === 'function') {
+        window.auth.onAuthStateChanged((user) => {
+          if (user && user.email && user.email.toLowerCase() === 'admin@dandy.com') {
+            currentUser = user;
+            $('ctAuthGate').hidden = true;
+            $('ctDashboardContent').hidden = false;
+            loadThemeState();
+          } else {
+            $('ctAuthGate').hidden = false;
+            $('ctDashboardContent').hidden = true;
+          }
+        });
+      } else {
+        const notice = $('ctAuthGate');
+        if (notice) {
+          notice.querySelector('h2').textContent = 'تسجيل الدخول غير مهيأ في هذه البيئة المحلية';
+          notice.querySelector('p').textContent = 'تحققي من إعدادات Firebase Auth لتمكين الوصول الآمن لعمليات الحفظ والنشر.';
+        }
+      }
+    })();
+  </script>
+</BaseLayout>

@@ -4,7 +4,10 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import DashboardNav from '../components/DashboardNav.astro';
 import ToastHost from '../components/ui/ToastHost.astro';
+import ChristmasThemeLayer from '../components/seasonal/ChristmasThemeLayer.astro';
 import { getPublishedPinkFridayCampaign } from '../utils/pink-friday-server.ts';
+import { getPublishedChristmasTheme } from '../utils/christmas-theme-server.ts';
+import { getDefaultSiteBrandingLogo, getSiteBrandingLogo } from '../utils/site-branding.ts';
 import { isExcludedMotionRoute } from '../scripts/page-entrance';
 import { getDocumentAttributes } from '../i18n/config';
 import { buildHreflangAlternates } from '../i18n/metadata';
@@ -16,6 +19,7 @@ import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/components.css';
 import '../styles/animations.css';
+import '../styles/christmas-theme.css';
 
 export interface Props {
   title?: string;
@@ -101,10 +105,38 @@ const pinkFridayClientConfig =
       };
 const enableStorefrontMotion =
   !showDashboardNav && !isExcludedMotionRoute(Astro.url.pathname || '/', Astro.url.search || '');
+const christmasThemeConfig = !showDashboardNav
+  ? await getPublishedChristmasTheme()
+  : { enabled: false, isVisible: false, status: 'disabled' as const };
+const isChristmasActive =
+  !showDashboardNav &&
+  christmasThemeConfig.enabled === true &&
+  christmasThemeConfig.isVisible === true;
+const siteBranding = showHeader
+  ? await getSiteBrandingLogo({
+      bypassCache: Astro.url.searchParams.get('studio_preview') === '1',
+    })
+  : getDefaultSiteBrandingLogo();
 ---
 
 <!DOCTYPE html>
-<html lang={resolvedLang} dir={resolvedDir}>
+<html
+  lang={resolvedLang}
+  dir={resolvedDir}
+  data-seasonal-theme={isChristmasActive ? 'christmas' : undefined}
+  data-ct-fx-snow={isChristmasActive && christmasThemeConfig.effects?.snowfall?.enabled ? 'on' : undefined}
+  data-ct-fx-header={isChristmasActive && christmasThemeConfig.effects?.headerDecoration ? 'on' : undefined}
+  data-ct-fx-sparkles={isChristmasActive && christmasThemeConfig.effects?.goldSparkles ? 'on' : undefined}
+  data-ct-fx-home={isChristmasActive && christmasThemeConfig.effects?.homepageDecorations ? 'on' : undefined}
+  data-ct-place-announcement={isChristmasActive && christmasThemeConfig.placements?.announcementBar ? 'on' : undefined}
+  data-ct-place-header={isChristmasActive && christmasThemeConfig.placements?.header ? 'on' : undefined}
+  data-ct-place-hero={isChristmasActive && christmasThemeConfig.placements?.hero ? 'on' : undefined}
+  data-ct-place-sections={isChristmasActive && christmasThemeConfig.placements?.homepageSections ? 'on' : undefined}
+  data-ct-place-footer={isChristmasActive && christmasThemeConfig.placements?.footer ? 'on' : undefined}
+  data-ct-device-desktop={isChristmasActive ? (christmasThemeConfig.devices?.desktop !== false ? 'on' : 'off') : undefined}
+  data-ct-device-tablet={isChristmasActive ? (christmasThemeConfig.devices?.tablet !== false ? 'on' : 'off') : undefined}
+  data-ct-device-mobile={isChristmasActive ? (christmasThemeConfig.devices?.mobile !== false ? 'on' : 'off') : undefined}
+>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -128,7 +160,7 @@ const enableStorefrontMotion =
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/images/fav-icons/favicon-32x32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/fav-icons/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
-  <meta name="theme-color" content="#FAF8F6" />
+  <meta name="theme-color" content="#FCF8F7" />
 
   <!-- Preconnect & Centralized Approved Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -154,8 +186,10 @@ const enableStorefrontMotion =
   <!-- Dandy Variants & Slugs Utilities -->
   <script is:inline src="/assets/js/variants.js"></script>
   <script is:inline src="/assets/js/product-slugs.js"></script>
-  <script is:inline define:vars={{ pinkFridayConfig: pinkFridayClientConfig }}>
+  <script is:inline define:vars={{ pinkFridayConfig: pinkFridayClientConfig, christmasThemeConfig, siteBrandingConfig: siteBranding }}>
     window.__PINK_FRIDAY_CONFIG = pinkFridayConfig;
+    window.__CHRISTMAS_THEME_CONFIG = christmasThemeConfig;
+    window.__SITE_BRANDING_CONFIG = siteBrandingConfig;
   </script>
   <script is:inline src="/assets/js/pink-friday.js"></script>
 
@@ -228,7 +262,13 @@ const enableStorefrontMotion =
   <slot name="head" />
 </head>
 <body data-astro-layout="true">
-  {showHeader && <Header locale={resolvedLang} counterpartAvailability={counterpartAvailability} />}
+  {showHeader && (
+    <Header
+      locale={resolvedLang}
+      counterpartAvailability={counterpartAvailability}
+      siteBranding={siteBranding}
+    />
+  )}
   {showDashboardNav && <DashboardNav />}
 
   <slot />
@@ -247,6 +287,10 @@ const enableStorefrontMotion =
 
   <!-- Global DandyToast Notification Host -->
   <ToastHost locale={resolvedLang} />
+
+  {!showDashboardNav && (
+    <ChristmasThemeLayer config={christmasThemeConfig} locale={resolvedLang} />
+  )}
 
   {enableStorefrontMotion && (
     <script>

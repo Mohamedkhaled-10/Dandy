@@ -2,16 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_HERO_SLIDE,
+  DEFAULT_HERO_TEMPLATE,
+  DEFAULT_HERO_BOTANICAL,
+  DEFAULT_HERO_BENTO,
   DEFAULT_PROMO_BANNER,
   DEFAULT_SECTION_ORDER,
+  HERO_CTA_COLORS,
+  HERO_CTA_VARIANTS,
+  HERO_MOBILE_TEMPLATE_IDS,
+  HERO_MOBILE_TEMPLATES,
+  HERO_TEMPLATE_IDS,
+  HERO_TEMPLATES,
+  isValidHeroCtaHref,
   mapStudioIconToLucide,
   mergeStudioPreviewState,
+  resolveBentoConfig,
   resolveBlogSectionMeta,
+  resolveBotanicalConfig,
   resolveCategoriesForShowcase,
   resolveCategoriesSectionMeta,
   resolveDynamicProductSection,
+  resolveEffectiveMobileTemplate,
+  resolveEffectiveSlideTemplate,
+  resolveHeroCarousel,
+  resolveHeroCtaColor,
+  resolveHeroCtaVariant,
   resolveHeroMeta,
+  resolveHeroMobileTemplate,
+  resolveHeroPresentation,
   resolveHeroSlides,
+  resolveHeroTemplate,
+  resolveMobilePresentation,
+  resolveOptionalHeroMobileTemplate,
+  resolveOptionalHeroTemplate,
   resolveOrderedHomepageEntries,
   resolvePromoBanner,
   resolveReviewsSectionMeta,
@@ -19,6 +42,8 @@ import {
   resolveTrustItems,
   resolveTrustSectionMeta,
   resolveVideoMedia,
+  sanitizeHeroHighlights,
+  sanitizeHeroInfoItems,
   selectProductsForStudioSection,
   type HomepageStudioState,
 } from './homepage-studio';
@@ -406,4 +431,528 @@ test('mergeStudioPreviewState preserves heroMeta, section headers, and enOverlay
   assert.equal(merged.reviewsSection?.title, 'Reviews Title');
   assert.equal(merged.enOverlay?.heroMeta?.kicker, 'EN Kicker');
 });
+
+test('HERO_TEMPLATE_IDS has 14 unique templates, editorial-split default, and rejects invalid IDs', () => {
+  assert.equal(DEFAULT_HERO_TEMPLATE, 'editorial-split');
+  assert.equal(HERO_TEMPLATE_IDS.length, 14);
+  assert.equal(new Set(HERO_TEMPLATE_IDS).size, 14);
+  assert.equal(HERO_TEMPLATES.filter((t) => t.premium).length, 2);
+  for (const id of HERO_TEMPLATE_IDS) {
+    assert.equal(resolveHeroTemplate(id), id);
+    assert.equal(resolveOptionalHeroTemplate(id), id);
+  }
+  assert.equal(resolveHeroTemplate('unknown-template'), 'editorial-split');
+  assert.equal(resolveHeroTemplate('<script>alert(1)</script>'), 'editorial-split');
+  assert.equal(resolveHeroTemplate(null), 'editorial-split');
+  assert.equal(resolveOptionalHeroTemplate('invalid-id'), undefined);
+  assert.equal(resolveOptionalHeroTemplate(''), undefined);
+});
+
+test('resolveEffectiveSlideTemplate honors valid per-slide override and rejects invalid ones', () => {
+  assert.equal(resolveEffectiveSlideTemplate({ customTemplate: 'brand-frame' }, 'full-bleed'), 'brand-frame');
+  assert.equal(resolveEffectiveSlideTemplate({}, 'full-bleed'), 'full-bleed');
+  assert.equal(resolveEffectiveSlideTemplate(null, 'full-bleed'), 'full-bleed');
+  assert.equal(resolveEffectiveSlideTemplate({ customTemplate: 'bad-override' as any }, 'full-bleed'), 'full-bleed');
+  assert.equal(resolveEffectiveSlideTemplate({ customTemplate: 'editorial-collage' }, 'bad-global'), 'editorial-collage');
+  assert.equal(resolveEffectiveSlideTemplate({ customTemplate: 'bad-override' as any }, 'bad-global'), 'editorial-split');
+});
+
+test('resolveHeroPresentation enforces allowlists and sanitizes responsive breakpoint overrides', () => {
+  const pres = resolveHeroPresentation({
+    textAlign: 'center',
+    contentWidth: 'wide',
+    bgPreset: 'soft-blush',
+    bgGradient: 'soft-rose',
+    textColor: 'ink',
+    radiusPreset: 'lg',
+    shadowPreset: 'framed',
+    headingSize: 'xl',
+    headingWeight: '800',
+    objectFit: 'contain',
+    imageZoom: 'subtle',
+    overlayIntensity: 'strong',
+    responsive: {
+      mobile: {
+        textAlign: 'start',
+        headingSize: 'sm',
+        stackOrder: 'image-first',
+        paddingPreset: 'compact',
+        copyPosition: 'not-valid' as any,
+      },
+      desktop: {
+        textAlign: 'end',
+        paddingPreset: 'spacious',
+        headingSize: 'bad-size' as any,
+      },
+    },
+  });
+
+  assert.equal(pres.textAlign, 'center');
+  assert.equal(pres.contentWidth, 'wide');
+  assert.equal(pres.bgPreset, 'soft-blush');
+  assert.equal(pres.bgGradient, 'soft-rose');
+  assert.equal(pres.textColor, 'ink');
+  assert.equal(pres.radiusPreset, 'lg');
+  assert.equal(pres.shadowPreset, 'framed');
+  assert.equal(pres.headingSize, 'xl');
+  assert.equal(pres.headingWeight, '800');
+  assert.equal(pres.objectFit, 'contain');
+  assert.equal(pres.imageZoom, 'subtle');
+  assert.equal(pres.overlayIntensity, 'strong');
+  assert.equal(pres.responsive?.mobile?.textAlign, 'start');
+  assert.equal(pres.responsive?.mobile?.headingSize, 'sm');
+  assert.equal(pres.responsive?.mobile?.stackOrder, 'image-first');
+  assert.equal(pres.responsive?.mobile?.paddingPreset, 'compact');
+  assert.equal(pres.responsive?.mobile?.copyPosition, undefined);
+  assert.equal(pres.responsive?.desktop?.textAlign, 'end');
+  assert.equal(pres.responsive?.desktop?.paddingPreset, 'spacious');
+  assert.equal(pres.responsive?.desktop?.headingSize, undefined);
+
+  const injected = resolveHeroPresentation({
+    textAlign: 'center; background:url(javascript:alert(1))' as any,
+    bgPreset: 'linear-gradient(red,blue)' as any,
+    headingSize: '999px' as any,
+  });
+  assert.equal(injected.textAlign, 'start');
+  assert.equal(injected.bgPreset, 'editorial');
+  assert.equal(injected.headingSize, 'md');
+});
+
+test('resolveHeroCarousel normalizes transition, boolean flags, and duration bounds', () => {
+  const def = resolveHeroCarousel(undefined);
+  assert.equal(def.transition, 'fade');
+  assert.equal(def.autoplay, true);
+  assert.equal(def.showArrows, true);
+  assert.equal(def.showDots, true);
+  assert.equal(def.pauseOnHover, true);
+  assert.equal(def.pauseOnFocus, true);
+  assert.equal(def.keyboardNav, true);
+
+  const custom = resolveHeroCarousel({
+    transition: 'slide',
+    autoplay: false,
+    showArrows: false,
+    showDots: true,
+    pauseOnHover: false,
+    pauseOnFocus: true,
+    keyboardNav: false,
+    defaultDuration: 99,
+  });
+  assert.equal(custom.transition, 'slide');
+  assert.equal(custom.autoplay, false);
+  assert.equal(custom.showArrows, false);
+  assert.equal(custom.showDots, true);
+  assert.equal(custom.pauseOnHover, false);
+  assert.equal(custom.keyboardNav, false);
+  assert.ok(custom.defaultDuration <= 15);
+
+  const invalid = resolveHeroCarousel({ transition: 'cube' as any, defaultDuration: 0 });
+  assert.equal(invalid.transition, 'fade');
+  assert.ok(invalid.defaultDuration >= 2);
+});
+
+test('resolveHeroSlides filters hidden slides by default, preserves them in preview, and sanitizes v2 fields', () => {
+  const raw = [
+    {
+      title: 'شريحة ظاهرة',
+      desktopImage: 'https://res.cloudinary.com/demo/image/upload/s1.jpg',
+      eyebrow: 'إصدار خاص',
+      badge: 'جديد',
+      secondaryCtaLabel: 'اعرفي المزيد',
+      secondaryCtaHref: 'about-us',
+      customTemplate: 'product-stage',
+      collageImage2: 'https://res.cloudinary.com/demo/image/upload/c2.jpg',
+      collageImage3: 'javascript:alert(1)',
+      focalPointX: 150,
+      focalPointY: -20,
+      objectFit: 'contain',
+      zoom: 'medium',
+      hidden: false,
+    },
+    {
+      title: 'شريحة مخفية',
+      desktopImage: 'https://res.cloudinary.com/demo/image/upload/s2.jpg',
+      hidden: true,
+    },
+  ];
+
+  const publicSlides = resolveHeroSlides(raw, 'ar');
+  assert.equal(publicSlides.length, 1);
+  assert.equal(publicSlides[0].title, 'شريحة ظاهرة');
+  assert.equal(publicSlides[0].eyebrow, 'إصدار خاص');
+  assert.equal(publicSlides[0].badge, 'جديد');
+  assert.equal(publicSlides[0].secondaryCtaLabel, 'اعرفي المزيد');
+  assert.equal(publicSlides[0].secondaryCtaHref, '/about-us');
+  assert.equal(publicSlides[0].customTemplate, 'product-stage');
+  assert.equal(publicSlides[0].collageImage2, 'https://res.cloudinary.com/demo/image/upload/c2.jpg');
+  assert.equal(publicSlides[0].collageImage3, undefined);
+  assert.equal(publicSlides[0].focalPointX, 100);
+  assert.equal(publicSlides[0].focalPointY, 0);
+  assert.equal(publicSlides[0].objectFit, 'contain');
+  assert.equal(publicSlides[0].zoom, 'medium');
+
+  const previewSlides = resolveHeroSlides(raw, 'ar', { includeHidden: true });
+  assert.equal(previewSlides.length, 2);
+  assert.equal(previewSlides[1].hidden, true);
+});
+
+test('resolveBotanicalConfig and resolveBentoConfig enforce allowlists, bounds, and defaults', () => {
+  const defBot = resolveBotanicalConfig(undefined);
+  assert.deepEqual(defBot, DEFAULT_HERO_BOTANICAL);
+
+  const customBot = resolveBotanicalConfig({
+    backdropShape: 'organic',
+    backdropColor: 'botanical-sage',
+    density: 'rich',
+    showDecorations: false,
+    showDewAccents: false,
+    showShadow: true,
+    shadowIntensity: 'deep',
+    productScale: 250,
+    showInfoRail: false,
+  });
+  assert.equal(customBot.backdropShape, 'organic');
+  assert.equal(customBot.backdropColor, 'botanical-sage');
+  assert.equal(customBot.density, 'rich');
+  assert.equal(customBot.showDecorations, false);
+  assert.equal(customBot.showDewAccents, false);
+  assert.equal(customBot.shadowIntensity, 'deep');
+  assert.equal(customBot.productScale, 125);
+  assert.equal(customBot.showInfoRail, false);
+
+  const badBot = resolveBotanicalConfig({
+    backdropShape: 'triangle' as any,
+    backdropColor: '#ff00ff' as any,
+    productScale: 10,
+  });
+  assert.equal(badBot.backdropShape, 'circle');
+  assert.equal(badBot.backdropColor, 'soft-blush');
+  assert.equal(badBot.productScale, 75);
+
+  const defBento = resolveBentoConfig(undefined);
+  assert.deepEqual(defBento, DEFAULT_HERO_BENTO);
+
+  const customBento = resolveBentoConfig({
+    layout: 'product-led',
+    imageShape: 'capsule',
+    showShapes: true,
+    shapeStyle: 'organic',
+    shapeColor: 'dark-berry',
+    spacing: 'spacious',
+    overlap: 'subtle',
+    mobileOrder: 'compact-grid',
+    copyWidth: 'narrow',
+    showHighlights: false,
+  });
+  assert.equal(customBento.layout, 'product-led');
+  assert.equal(customBento.imageShape, 'capsule');
+  assert.equal(customBento.shapeStyle, 'organic');
+  assert.equal(customBento.shapeColor, 'dark-berry');
+  assert.equal(customBento.spacing, 'spacious');
+  assert.equal(customBento.overlap, 'subtle');
+  assert.equal(customBento.mobileOrder, 'compact-grid');
+  assert.equal(customBento.copyWidth, 'narrow');
+  assert.equal(customBento.showHighlights, false);
+
+  const badBento = resolveBentoConfig({ layout: 'hack' as any, shapeColor: 'neon' as any });
+  assert.equal(badBento.layout, 'portrait-led');
+  assert.equal(badBento.shapeColor, 'dusty-rose');
+});
+
+test('sanitizeHeroInfoItems & sanitizeHeroHighlights cap at 3, strip HTML brackets, and drop empty entries', () => {
+  const info = sanitizeHeroInfoItems([
+    { label: '<b>الحجم</b>', value: '30 مل' },
+    { label: '', value: 'ignored' },
+    { label: 'النوع', value: 'سيروم' },
+    { label: 'مناسب لـ', value: 'جميع البشرات' },
+    { label: 'رابع', value: 'مقطوع' },
+  ]);
+  assert.equal(info.length, 3);
+  assert.equal(info[0].label.includes('الحجم'), true);
+  assert.equal(info[0].label.includes('<'), false);
+  assert.equal(info[0].label.includes('>'), false);
+
+  const hl = sanitizeHeroHighlights([
+    { value: '100%', label: 'نباتي', description: '<script>x</script>طبيعي' },
+    { value: ' ', label: 'skip' },
+    { value: '24س', label: 'ترطيب' },
+    { value: '0%', label: 'بارابين' },
+    { value: 'extra', label: 'capped' },
+  ]);
+  assert.equal(hl.length, 3);
+  assert.equal(hl[0].description?.includes('<'), false);
+});
+
+test('resolveHeroSlides persists per-slide #13/#14 metadata and preserves legacy compatibility', () => {
+  const legacy = resolveHeroSlides([{ title: 'Legacy Slide', desktopImage: '/assets/images/hero/hero-1.jpg' }]);
+  assert.equal(legacy[0].infoItems, undefined);
+  assert.equal(legacy[0].highlights, undefined);
+  assert.equal(legacy[0].collageImage2Alt, undefined);
+
+  const modern = resolveHeroSlides([
+    {
+      title: 'Rose Mosaic Campaign',
+      desktopImage: '/assets/images/hero/hero-1.jpg',
+      customTemplate: 'premium-bento-campaign',
+      collageImage2: '/assets/images/hero/hero-2.jpg',
+      collageImage2Alt: 'صورة ثانوية 2',
+      collageImage2Fit: 'contain',
+      collageImage2FocalX: 120,
+      collageImage2FocalY: -5,
+      collageImage2Scale: 140,
+      collageImage3: '/assets/images/hero/hero-3.jpg',
+      collageImage3Scale: 50,
+      infoItems: [{ label: 'الحجم', value: '50 مل' }],
+      highlights: [{ value: '100%', label: 'تركيبة لطيفة', description: 'خالية من العطور القاسية' }],
+    },
+  ]);
+  assert.equal(modern[0].customTemplate, 'premium-bento-campaign');
+  assert.equal(modern[0].collageImage2Alt, 'صورة ثانوية 2');
+  assert.equal(modern[0].collageImage2Fit, 'contain');
+  assert.equal(modern[0].collageImage2FocalX, 100);
+  assert.equal(modern[0].collageImage2FocalY, 0);
+  assert.equal(modern[0].collageImage2Scale, 125);
+  assert.equal(modern[0].collageImage3Scale, 80);
+  assert.equal(modern[0].infoItems?.length, 1);
+  assert.equal(modern[0].highlights?.length, 1);
+});
+
+test('resolveHeroPresentation sets tailored defaults for #13 and #14 while leaving editorial-split untouched', () => {
+  const split = resolveHeroPresentation(undefined, 'editorial-split');
+  assert.equal(split.objectFit, 'contain');
+  assert.equal(split.headingSize, 'md');
+
+  const bot = resolveHeroPresentation(undefined, 'botanical-product-editorial');
+  assert.equal(bot.bgPreset, 'editorial');
+  assert.equal(bot.headingSize, 'xl');
+  assert.equal(bot.objectFit, 'contain');
+  assert.ok(bot.botanical);
+
+  const bento = resolveHeroPresentation(undefined, 'premium-bento-campaign');
+  assert.equal(bento.bgPreset, 'pure-white');
+  assert.equal(bento.headingWeight, '800');
+  assert.equal(bento.objectFit, 'cover');
+  assert.ok(bento.bento);
+});
+
+test('Universal Hero CTA: allowlists variants/colors and rejects unsafe URL schemes', () => {
+  assert.deepEqual(HERO_CTA_VARIANTS, ['filled', 'outline', 'text']);
+  assert.deepEqual(HERO_CTA_COLORS, ['deep-rose', 'signature-pink', 'dark-berry', 'warm-ivory']);
+
+  for (const v of HERO_CTA_VARIANTS) {
+    assert.equal(resolveHeroCtaVariant(v, 'filled'), v);
+  }
+  assert.equal(resolveHeroCtaVariant('glass-glow', 'outline'), 'outline');
+  assert.equal(resolveHeroCtaVariant(undefined, 'filled'), 'filled');
+
+  for (const c of HERO_CTA_COLORS) {
+    assert.equal(resolveHeroCtaColor(c, 'deep-rose'), c);
+  }
+  assert.equal(resolveHeroCtaColor('#00ff00', 'dark-berry'), 'dark-berry');
+  assert.equal(resolveHeroCtaColor('random', 'deep-rose'), 'deep-rose');
+
+  assert.equal(isValidHeroCtaHref(''), true);
+  assert.equal(isValidHeroCtaHref(undefined), true);
+  assert.equal(isValidHeroCtaHref('/all-products'), true);
+  assert.equal(isValidHeroCtaHref('/en/offers?sale=1#top'), true);
+  assert.equal(isValidHeroCtaHref('#section'), true);
+  assert.equal(isValidHeroCtaHref('https://dandy-ebon.vercel.app/offers'), true);
+  assert.equal(isValidHeroCtaHref('javascript:alert(1)'), false);
+  assert.equal(isValidHeroCtaHref('JaVaScRiPt:void(0)'), false);
+  assert.equal(isValidHeroCtaHref('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(isValidHeroCtaHref('vbscript:msgbox(1)'), false);
+  assert.equal(isValidHeroCtaHref('//evil.example/phish'), false);
+  assert.equal(isValidHeroCtaHref('ftp://example.com/file'), false);
+});
+
+test('Universal Hero CTA: preserves legacy undefined visibility, supports all 4 states, and keeps hidden button text/links intact', () => {
+  const legacySlides = resolveHeroSlides([
+    {
+      title: 'Legacy Slide',
+      desktopImage: '/assets/images/hero/hero-1.jpg',
+      buttonText: 'تسوقي الآن',
+      link: '/all-products',
+      secondaryCtaLabel: 'عن داندي',
+      secondaryCtaHref: '/about-us',
+    },
+  ]);
+  assert.equal(legacySlides[0].showPrimaryCta, undefined);
+  assert.equal(legacySlides[0].showSecondaryCta, undefined);
+  assert.equal(legacySlides[0].primaryCtaVisible, true);
+  assert.equal(legacySlides[0].secondaryCtaVisible, true);
+  assert.equal(legacySlides[0].primaryCtaVariant, 'filled');
+  assert.equal(legacySlides[0].primaryCtaColor, 'deep-rose');
+  assert.equal(legacySlides[0].secondaryCtaVariant, 'outline');
+  assert.equal(legacySlides[0].secondaryCtaColor, 'deep-rose');
+
+  const states = resolveHeroSlides([
+    // 1. Both visible with custom variants/colors
+    {
+      title: 'Both',
+      showPrimaryCta: true,
+      showSecondaryCta: true,
+      primaryCtaVariant: 'filled',
+      primaryCtaColor: 'dark-berry',
+      secondaryCtaVariant: 'text',
+      secondaryCtaColor: 'signature-pink',
+      buttonText: 'Primary',
+      link: '/offers',
+      secondaryCtaLabel: 'Secondary',
+      secondaryCtaHref: '/about-us',
+    },
+    // 2. Primary only (secondary explicitly hidden, text/link preserved)
+    {
+      title: 'Primary Only',
+      showPrimaryCta: true,
+      showSecondaryCta: false,
+      buttonText: 'Keep Me',
+      link: '/all-products',
+      secondaryCtaLabel: 'Preserved Secondary',
+      secondaryCtaHref: '/contact-us',
+    },
+    // 3. Secondary only (primary explicitly hidden, text/link preserved)
+    {
+      title: 'Secondary Only',
+      showPrimaryCta: false,
+      showSecondaryCta: true,
+      buttonText: 'Preserved Primary',
+      link: 'javascript:alert(1)',
+      secondaryCtaLabel: 'Learn',
+      secondaryCtaHref: '/about-us',
+    },
+    // 4. Both hidden (both texts preserved)
+    {
+      title: 'None',
+      showPrimaryCta: false,
+      showSecondaryCta: false,
+      buttonText: 'Saved P',
+      link: '/offers',
+      secondaryCtaLabel: 'Saved S',
+      secondaryCtaHref: '/faq',
+    },
+  ]);
+
+  assert.equal(states[0].primaryCtaVisible, true);
+  assert.equal(states[0].secondaryCtaVisible, true);
+  assert.equal(states[0].primaryCtaColor, 'dark-berry');
+  assert.equal(states[0].secondaryCtaVariant, 'text');
+  assert.equal(states[0].secondaryCtaColor, 'signature-pink');
+
+  assert.equal(states[1].primaryCtaVisible, true);
+  assert.equal(states[1].secondaryCtaVisible, false);
+  assert.equal(states[1].secondaryCtaLabel, 'Preserved Secondary');
+  assert.equal(states[1].secondaryCtaHref, '/contact-us');
+
+  assert.equal(states[2].primaryCtaVisible, false);
+  assert.equal(states[2].secondaryCtaVisible, true);
+  assert.equal(states[2].buttonText, 'Preserved Primary');
+  // Invalid javascript: URL neutralized cleanly to safe default
+  assert.equal(states[2].link, DEFAULT_HERO_SLIDE.link);
+
+  assert.equal(states[3].primaryCtaVisible, false);
+  assert.equal(states[3].secondaryCtaVisible, false);
+  assert.equal(states[3].buttonText, 'Saved P');
+  assert.equal(states[3].secondaryCtaLabel, 'Saved S');
+});
+
+test('Mobile Cinematic Hero allowlist, defaults, per-slide inheritance, and desktop isolation', () => {
+  assert.deepEqual(
+    [...HERO_MOBILE_TEMPLATE_IDS],
+    [
+      'auto',
+      'mobile-cinematic-cover',
+      'mobile-product-spotlight',
+      'mobile-editorial-image-first',
+      'mobile-minimal-campaign',
+    ]
+  );
+  assert.equal(HERO_MOBILE_TEMPLATES.length, 5);
+  assert.equal(resolveHeroMobileTemplate('mobile-cinematic-cover'), 'mobile-cinematic-cover');
+  assert.equal(resolveHeroMobileTemplate('__xss__'), 'auto');
+  assert.equal(resolveOptionalHeroMobileTemplate('auto'), undefined);
+  assert.equal(resolveOptionalHeroMobileTemplate('invalid'), undefined);
+  assert.equal(resolveOptionalHeroMobileTemplate('mobile-minimal-campaign'), 'mobile-minimal-campaign');
+
+  // Defaults respect Art Direction per template
+  const coverPres = resolveMobilePresentation(undefined, 'mobile-cinematic-cover');
+  assert.equal(coverPres.density, 'minimal');
+  assert.equal(coverPres.objectFit, 'cover');
+  assert.equal(coverPres.showCarouselArrows, false);
+  assert.equal(coverPres.showCarouselDots, true);
+  assert.equal(coverPres.showDescription, false);
+  assert.equal(coverPres.showBadge, false);
+
+  const spotlightPres = resolveMobilePresentation(undefined, 'mobile-product-spotlight');
+  assert.equal(spotlightPres.objectFit, 'contain');
+  assert.equal(spotlightPres.density, 'minimal');
+  assert.equal(spotlightPres.showDecorations, true);
+  assert.equal(spotlightPres.showCarouselArrows, false);
+
+  const editorialPres = resolveMobilePresentation(undefined, 'mobile-editorial-image-first');
+  assert.equal(editorialPres.showDescription, true);
+  assert.equal(editorialPres.showDecorations, false);
+
+  const minimalPres = resolveMobilePresentation(undefined, 'mobile-minimal-campaign');
+  assert.equal(minimalPres.showBadge, false);
+  assert.equal(minimalPres.showDescription, false);
+  assert.equal(minimalPres.showDecorations, false);
+
+  // Per-slide override leaves desktop customTemplate untouched
+  const slides = resolveHeroSlides([
+    {
+      title: 'Desktop Headline',
+      customTemplate: 'botanical-product-editorial',
+      customMobileTemplate: 'mobile-product-spotlight',
+      mobileTitle: 'Mobile Short',
+      mobileEyebrow: 'Limited',
+      mobileSubtitle: 'Pure Glow',
+    },
+    {
+      title: 'Inherits Global Mobile',
+      customTemplate: 'premium-bento-campaign',
+    },
+  ]);
+
+  assert.equal(resolveEffectiveSlideTemplate(slides[0], 'editorial-split'), 'botanical-product-editorial');
+  assert.equal(resolveEffectiveMobileTemplate(slides[0], 'mobile-cinematic-cover'), 'mobile-product-spotlight');
+  assert.equal(resolveEffectiveMobileTemplate(slides[1], 'mobile-cinematic-cover'), 'mobile-cinematic-cover');
+  assert.equal(slides[0].mobileTitle, 'Mobile Short');
+  assert.equal(slides[0].mobileEyebrow, 'Limited');
+  assert.equal(slides[0].mobileSubtitle, 'Pure Glow');
+  assert.equal(slides[0].title, 'Desktop Headline');
+
+  // mergeStudioPreviewState preserves and sanitizes mobileHeroTemplate & mobilePresentation
+  const baseState: HomepageStudioState = {
+    hero: [],
+    sections: [],
+    trust: {},
+    reviews: [],
+    categories: {},
+    heroTemplate: 'botanical-product-editorial',
+  };
+  const merged = mergeStudioPreviewState(baseState, {
+    mobileHeroTemplate: 'mobile-minimal-campaign',
+    mobilePresentation: {
+      density: 'balanced',
+      imageHeight: 'cinematic',
+      showSecondaryCta: true,
+      ctaLayout: 'stack',
+    },
+  });
+  assert.equal(merged.heroTemplate, 'botanical-product-editorial');
+  assert.equal(merged.mobileHeroTemplate, 'mobile-minimal-campaign');
+  assert.equal(merged.mobilePresentation?.density, 'balanced');
+  assert.equal(merged.mobilePresentation?.imageHeight, 'cinematic');
+  assert.equal(merged.mobilePresentation?.showSecondaryCta, true);
+  assert.equal(merged.mobilePresentation?.ctaLayout, 'stack');
+
+  const sanitizedInvalid = mergeStudioPreviewState(merged, {
+    mobileHeroTemplate: 'not-a-real-template' as any,
+  });
+  assert.equal(sanitizedInvalid.mobileHeroTemplate, 'auto');
+});
+
+
+
+
 

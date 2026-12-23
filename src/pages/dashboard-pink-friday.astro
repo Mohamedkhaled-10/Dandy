@@ -15,10 +15,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <slot name="head" slot="head">
     <style is:global>
       :root {
-        --pf-pink: #d98d99;
-        --pf-pink-dark: #b86b77;
-        --pf-pink-light: #fdf2f4;
-        --pf-pink-border: #f5cbd1;
+        --pf-pink: #C65A7C;
+        --pf-pink-dark: #A83F63;
+        --pf-pink-light: #F7E8ED;
+        --pf-pink-border: #E9B8C7;
       }
 
       .pf-admin-wrap {
@@ -39,7 +39,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         background: #ffffff;
         padding: 20px 24px;
         border-radius: 10px;
-        border: 1px solid var(--border-light, #e5e7eb);
+        border: 1px solid var(--dandy-border-default, #DED1D6);
       }
 
       .pf-header-info h1 {
@@ -161,9 +161,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         font-size: 0.8rem;
         padding: 3px 8px;
         border-radius: 6px;
-        background: #fdf2f8;
-        color: #be185d;
-        border: 1px solid #fbcfe8;
+        background: #F7E8ED;
+        color: #7A2948;
+        border: 1px solid #E9B8C7;
       }
 
       .pf-action-btns {
@@ -831,7 +831,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <!-- KPI Stats Counters -->
     <div class="pf-stats-grid">
       <div class="pf-stat-card">
-        <div class="pf-stat-icon" style="background: #fdf2f8; color: #db2777;">
+        <div class="pf-stat-icon" style="background: #F7E8ED; color: #A83F63;">
           <i class="fas fa-box-open"></i>
         </div>
         <div class="pf-stat-body">
@@ -1030,14 +1030,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div class="pf-products-header">
             <div>
               <h3 class="pf-panel-title" style="margin-bottom: 4px; border: none; padding: 0;">
-                <i class="fas fa-cubes" style="color: #be185d;"></i> الكوليكشنز والعروض المجمعة (Collections)
+                <i class="fas fa-cubes" style="color: #A83F63;"></i> الكوليكشنز والعروض المجمعة (Collections)
               </h3>
-              <p style="margin: 0; font-size: 0.8rem; color: #6b7280;">
+              <p style="margin: 0; font-size: 0.8rem; color: #75666D;">
                 إدارة البكجات المجمعة مع تحكم كامل في تكرار المنتجات والخصومات ونظام التسعير.
               </p>
             </div>
 
-            <button type="button" class="btn-add-prod" id="btnOpenAddCollectionModal" style="background: #be185d; border-color: #be185d;">
+            <button type="button" class="btn-add-prod" id="btnOpenAddCollectionModal" style="background: #A83F63; border-color: #A83F63;">
               <i class="fas fa-plus"></i>
               <span>إنشاء كوليكشن جديد</span>
             </button>
@@ -1209,7 +1209,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div class="pf-modal-backdrop" id="collectionModal">
       <div class="pf-modal-dialog" style="max-width: 800px;">
         <div class="pf-modal-header">
-          <h3><i class="fas fa-cubes" style="color: #be185d;"></i> <span id="colModalTitle">إنشاء كوليكشن جديد</span></h3>
+          <h3><i class="fas fa-cubes" style="color: #A83F63;"></i> <span id="colModalTitle">إنشاء كوليكشن جديد</span></h3>
           <button type="button" class="pf-modal-close" data-close-modal="collectionModal">&times;</button>
         </div>
 
@@ -1334,14 +1334,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <!-- Live Pricing Summary -->
           <div id="colPriceSummaryBox" style="margin-top: 14px; background: #f3f4f6; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; border: 1px solid #e5e7eb;">
             <div>مجموع الأسعار الأصلية: <strong id="colSummaryBasePrice">0</strong> ج.م</div>
-            <div>سعر الكوليكشن النهائى: <strong id="colSummaryFinalPrice" style="color: #be185d;">0</strong> ج.م</div>
+            <div>سعر الكوليكشن النهائى: <strong id="colSummaryFinalPrice" style="color: #A83F63;">0</strong> ج.م</div>
             <div>وفر العميل: <strong id="colSummarySavings" style="color: #047857;">0</strong> ج.م</div>
           </div>
         </div>
 
         <div style="margin-top: 24px; display: flex; justify-content: flex-end; gap: 8px;">
           <button type="button" class="btn-action btn-action-revert" data-close-modal="collectionModal">إلغاء</button>
-          <button type="button" class="btn-action btn-action-publish" id="btnSaveCollectionItem" style="background: #be185d;">حفظ الكوليكشن</button>
+          <button type="button" class="btn-action btn-action-publish" id="btnSaveCollectionItem" style="background: #A83F63;">حفظ الكوليكشن</button>
         </div>
       </div>
     </div>
@@ -1972,7 +1972,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <td>${dupBadge}</td>
           <td><span style="font-size:0.78rem;">${col.pricingType === 'package' ? 'بكج ثابت (' + finalPrice + ' ج.م)' : 'خصم نسبة ' + (col.discountPercentage || 0) + '%'}</span></td>
           <td>${totalBase} ج.م</td>
-          <td><strong style="color:#be185d;">${finalPrice}</strong> ج.م</td>
+          <td><strong style="color:#A83F63;">${finalPrice}</strong> ج.م</td>
           <td><strong style="color:#047857;">${savings}</strong> ج.م</td>
           <td>${statusBadge}</td>
           <td>
@@ -2937,29 +2937,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       if (currentPreviewView === 'announcement') {
         container.innerHTML = `
-          <div style="background: linear-gradient(90deg, #d98d99 0%, #b86b77 100%); color: #fff; padding: 10px 16px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 0.85rem; text-align: center;">
+          <div style="background: linear-gradient(90deg, #C65A7C 0%, #A83F63 100%); color: #fff; padding: 10px 16px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 0.85rem; text-align: center;">
             <span>✨</span>
             <span>Pink Friday من داندي — اكتشفي العروض الخاصة الآن</span>
             <span style="background: rgba(255,255,255,0.2); padding: 2px 10px; border-radius: 20px; font-size: 0.75rem;">عرض المنتجات &larr;</span>
           </div>
-          <div style="margin-top: 24px; padding: 20px; background: #f9fafb; border-radius: 8px; border: 1px dashed #d1d5db; text-align: center; color: #6b7280; font-size: 0.85rem;">
+          <div style="margin-top: 24px; padding: 20px; background: #FCF8F7; border-radius: 8px; border: 1px dashed #DED1D6; text-align: center; color: #75666D; font-size: 0.85rem;">
             هذا الشريط يظهر في أعلى كافة صفحات المتجر كشريط إعلان ترويجي للحملة طوال فترة الفعالية.
           </div>
         `;
       } else if (currentPreviewView === 'home') {
         container.innerHTML = `
-          <div style="background: #ffffff; border-radius: 12px; border: 1px solid #fce7f3; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+          <div style="background: #ffffff; border-radius: 12px; border: 1px solid #E9B8C7; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(45,36,40,0.06);">
             <div style="height: 180px; position: relative;">
               <img src="${heroImg}" style="width: 100%; height: 100%; object-fit: cover; object-position: ${visuals.bannerPosition || 'center'};">
               <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.6) 100%);"></div>
               <div style="position: absolute; bottom: 16px; right: 20px; color: #fff;">
-                <span style="background: #be185d; color: #fff; font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 20px; margin-bottom: 6px; display: inline-block;">Pink Friday Event</span>
+                <span style="background: #A83F63; color: #fff; font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 20px; margin-bottom: 6px; display: inline-block;">Pink Friday Event</span>
                 <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800;">${headline}</h3>
               </div>
             </div>
             <div style="padding: 20px; text-align: right;">
-              <p style="margin: 0 0 16px 0; font-size: 0.88rem; color: #4b5563; line-height: 1.6;">${subtitle}</p>
-              <button style="background: #be185d; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+              <p style="margin: 0 0 16px 0; font-size: 0.88rem; color: #5B4E54; line-height: 1.6;">${subtitle}</p>
+              <button style="background: #A83F63; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
                 ${cta} &larr;
               </button>
             </div>
@@ -2969,16 +2969,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         let gridHtml = '';
         validOffers.forEach(item => {
           gridHtml += `
-            <div style="background: #fff; border: 1px solid #fbcfe8; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;">
-              <div style="height: 140px; position: relative; background: #fdf2f8;">
-                <span style="position: absolute; top: 8px; right: 8px; background: #be185d; color: #fff; font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 4px;">-${item.disc}%</span>
+            <div style="background: #fff; border: 1px solid #E9B8C7; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;">
+              <div style="height: 140px; position: relative; background: #F7E8ED;">
+                <span style="position: absolute; top: 8px; right: 8px; background: #A83F63; color: #fff; font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 4px;">-${item.disc}%</span>
                 <img src="${item.prod.image || ''}" style="width: 100%; height: 100%; object-fit: cover;">
               </div>
               <div style="padding: 12px; display: flex; flex-direction: column; flex: 1;">
-                <h4 style="margin: 0 0 6px 0; font-size: 0.85rem; font-weight: 700; color: #111827;">${item.prod.name}</h4>
+                <h4 style="margin: 0 0 6px 0; font-size: 0.85rem; font-weight: 700; color: #2D2428;">${item.prod.name}</h4>
                 <div style="margin-top: auto; display: flex; align-items: baseline; gap: 8px;">
-                  <strong style="color: #be185d; font-size: 1rem;">${item.camp} EGP</strong>
-                  <span style="font-size: 0.75rem; text-decoration: line-through; color: #9ca3af;">${item.base} EGP</span>
+                  <strong style="color: #7A2948; font-size: 1rem;">${item.camp} EGP</strong>
+                  <span style="font-size: 0.75rem; text-decoration: line-through; color: #75666D;">${item.base} EGP</span>
                 </div>
               </div>
             </div>
@@ -2986,42 +2986,42 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         });
 
         container.innerHTML = `
-          <div style="text-align: center; margin-bottom: 24px; padding: 20px; background: #fdf2f8; border-radius: 10px;">
-            <span style="color: #be185d; font-weight: 800; font-size: 0.78rem;">حملة الجمال السنوية</span>
-            <h2 style="margin: 6px 0; font-size: 1.4rem; font-weight: 800; color: #111827;">${headline}</h2>
-            <p style="margin: 0; font-size: 0.85rem; color: #4b5563;">${subtitle}</p>
+          <div style="text-align: center; margin-bottom: 24px; padding: 20px; background: #F7E8ED; border-radius: 10px;">
+            <span style="color: #7A2948; font-weight: 800; font-size: 0.78rem;">حملة الجمال السنوية</span>
+            <h2 style="margin: 6px 0; font-size: 1.4rem; font-weight: 800; color: #2D2428;">${headline}</h2>
+            <p style="margin: 0; font-size: 0.85rem; color: #5B4E54;">${subtitle}</p>
           </div>
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px;">
-            ${gridHtml || '<p style="grid-column: 1/-1; text-align: center; color: #9ca3af;">لم يتم إضافة منتجات بعد</p>'}
+            ${gridHtml || '<p style="grid-column: 1/-1; text-align: center; color: #75666D;">لم يتم إضافة منتجات بعد</p>'}
           </div>
         `;
       } else if (currentPreviewView === 'product') {
         const item = validOffers[0] || { prod: { name: 'كريم بديل الليزر 60 مل' }, base: 350, camp: 280, disc: 20 };
         container.innerHTML = `
-          <div style="border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; background: #fff; max-width: 400px; margin: 0 auto;">
-            <div style="display: inline-block; background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8; font-weight: 800; font-size: 0.75rem; padding: 3px 10px; border-radius: 20px; margin-bottom: 12px;">
+          <div style="border: 1px solid #DED1D6; border-radius: 10px; padding: 20px; background: #fff; max-width: 400px; margin: 0 auto;">
+            <div style="display: inline-block; background: #F7E8ED; color: #7A2948; border: 1px solid #E9B8C7; font-weight: 800; font-size: 0.75rem; padding: 3px 10px; border-radius: 20px; margin-bottom: 12px;">
               ✨ عرض حصري: Pink Friday (-${item.disc}%)
             </div>
-            <h3 style="margin: 0 0 10px 0; font-size: 1.1rem; font-weight: 800; color: #111827;">${item.prod.name}</h3>
+            <h3 style="margin: 0 0 10px 0; font-size: 1.1rem; font-weight: 800; color: #2D2428;">${item.prod.name}</h3>
             <div style="display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px;">
-              <span style="font-size: 1.4rem; font-weight: 800; color: #be185d;">${item.camp} جنيه</span>
-              <span style="font-size: 0.9rem; text-decoration: line-through; color: #9ca3af;">${item.base} جنيه</span>
+              <span style="font-size: 1.4rem; font-weight: 800; color: #7A2948;">${item.camp} جنيه</span>
+              <span style="font-size: 0.9rem; text-decoration: line-through; color: #75666D;">${item.base} جنيه</span>
               <span style="font-size: 0.75rem; color: #047857; font-weight: 700; background: #ecfdf5; padding: 2px 6px; border-radius: 4px;">وفّري ${item.base - item.camp} جنيه</span>
             </div>
-            <button style="width: 100%; background: #111827; color: #fff; padding: 12px; border-radius: 6px; font-weight: 700; border: none; cursor: not-allowed; opacity: 0.8;" disabled>
+            <button style="width: 100%; background: #2D2428; color: #fff; padding: 12px; border-radius: 6px; font-weight: 700; border: none; cursor: not-allowed; opacity: 0.8;" disabled>
               إضافة للسلة (معاينة فقط)
             </button>
           </div>
         `;
       } else if (currentPreviewView === 'cart') {
         container.innerHTML = `
-          <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; max-width: 440px; margin: 0 auto;">
-            <h4 style="margin: 0 0 14px 0; font-size: 1rem; font-weight: 800; color: #111827;">ملخص الطلب (Checkout Simulation)</h4>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; color: #4b5563;">
+          <div style="background: #FCF8F7; border: 1px solid #DED1D6; border-radius: 8px; padding: 20px; max-width: 440px; margin: 0 auto;">
+            <h4 style="margin: 0 0 14px 0; font-size: 1rem; font-weight: 800; color: #2D2428;">ملخص الطلب (Checkout Simulation)</h4>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; color: #5B4E54;">
               <span>إجمالي المنتجات قبل الخصم:</span>
               <span>750 EGP</span>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; color: #be185d; font-weight: 700;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; color: #7A2948; font-weight: 700;">
               <span>وفر عروض Pink Friday:</span>
               <span>- 150 EGP</span>
             </div>

@@ -1,0 +1,439 @@
+/**
+ * ============================================================================
+ * DANDY CHRISTMAS — WINTER ROSE SEASONAL LAYER
+ * Strictly opt-in via html[data-seasonal-theme="christmas"].
+ * Lightweight CSS/DOM only: transform & opacity animations, pointer-events: none,
+ * zero layout shift when off, respects prefers-reduced-motion.
+ * ============================================================================
+ */
+
+html[data-seasonal-theme="christmas"] {
+  --ct-berry: var(--dandy-christmas-berry, #7A2948);
+  --ct-pine: var(--dandy-christmas-pine, #294B3D);
+  --ct-gold: var(--dandy-christmas-gold, #C6A46A);
+  --ct-ivory: var(--dandy-christmas-ivory, #FCF8F7);
+  --ct-snow-opacity: 0.72;
+  --ct-snow-speed: 14s;
+}
+
+/* Device-gated master hiding */
+@media (min-width: 1025px) {
+  html[data-seasonal-theme="christmas"][data-ct-device-desktop="off"] .ct-layer,
+  html[data-seasonal-theme="christmas"][data-ct-device-desktop="off"] .ct-snow-canvas,
+  html[data-seasonal-theme="christmas"][data-ct-device-desktop="off"] .ct-promo-banner,
+  html[data-seasonal-theme="christmas"][data-ct-device-desktop="off"] .ct-greeting-bar,
+  html[data-seasonal-theme="christmas"][data-ct-device-desktop="off"] .ct-product-badge,
+  html[data-seasonal-theme="christmas"][data-ct-device-desktop="off"] .ct-header-garland {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  html[data-seasonal-theme="christmas"][data-ct-device-tablet="off"] .ct-layer,
+  html[data-seasonal-theme="christmas"][data-ct-device-tablet="off"] .ct-snow-canvas,
+  html[data-seasonal-theme="christmas"][data-ct-device-tablet="off"] .ct-promo-banner,
+  html[data-seasonal-theme="christmas"][data-ct-device-tablet="off"] .ct-greeting-bar,
+  html[data-seasonal-theme="christmas"][data-ct-device-tablet="off"] .ct-product-badge,
+  html[data-seasonal-theme="christmas"][data-ct-device-tablet="off"] .ct-header-garland {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  html[data-seasonal-theme="christmas"][data-ct-device-mobile="off"] .ct-layer,
+  html[data-seasonal-theme="christmas"][data-ct-device-mobile="off"] .ct-snow-canvas,
+  html[data-seasonal-theme="christmas"][data-ct-device-mobile="off"] .ct-promo-banner,
+  html[data-seasonal-theme="christmas"][data-ct-device-mobile="off"] .ct-greeting-bar,
+  html[data-seasonal-theme="christmas"][data-ct-device-mobile="off"] .ct-product-badge,
+  html[data-seasonal-theme="christmas"][data-ct-device-mobile="off"] .ct-header-garland {
+    display: none !important;
+  }
+}
+
+/* 1. Announcement Bar subtle seasonal accent (no height change) */
+html[data-seasonal-theme="christmas"][data-ct-place-announcement="on"] .dandy-announce-bar,
+html[data-seasonal-theme="christmas"][data-ct-place-announcement="on"] .announce-bar {
+  background: linear-gradient(90deg, var(--ct-berry) 0%, var(--ct-pine) 100%) !important;
+  color: var(--ct-ivory) !important;
+  border-bottom: 1px solid rgba(198, 164, 106, 0.45) !important;
+}
+
+/* 2. Header delicate gold & pine accent (zero height change) */
+html[data-seasonal-theme="christmas"][data-ct-place-header="on"] .dandy-site-header,
+html[data-seasonal-theme="christmas"][data-ct-place-header="on"] .site-header {
+  border-bottom-color: rgba(198, 164, 106, 0.42) !important;
+}
+
+.ct-header-garland {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: 3px;
+  pointer-events: none;
+  z-index: 120;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ct-pine) 0 18px,
+    var(--ct-gold) 18px 22px,
+    var(--ct-berry) 22px 40px,
+    var(--ct-gold) 40px 44px
+  );
+  opacity: 0.85;
+  display: none;
+}
+
+html[data-seasonal-theme="christmas"][data-ct-place-header="on"][data-ct-fx-header="on"] .ct-header-garland {
+  display: block;
+}
+
+/* 3. Christmas 2.0 Canvas Snow & DOM Accumulation overlay */
+.ct-snow-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  z-index: 91;
+}
+
+/* Legacy CSS snow layer kept hidden so only the canvas-v2 engine runs */
+.ct-snow-layer {
+  display: none !important;
+}
+
+html[data-ct-user-snow-paused="1"] .ct-snow-canvas,
+html[data-ct-user-snow-paused="1"] .ct-sparkle-layer {
+  display: none !important;
+}
+
+.ct-greeting-bar__pause {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #DED1D6;
+  background: #FFFFFF;
+  color: #75666D;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.ct-greeting-bar__pause:hover {
+  border-color: var(--ct-berry);
+  color: var(--ct-berry);
+}
+
+.ct-flake {
+  position: absolute;
+  top: -16px;
+  will-change: transform, opacity;
+  pointer-events: none;
+  animation: ct-snow-fall var(--ct-dur, 14s) linear var(--ct-delay, 0s) infinite;
+  color: rgba(198, 164, 106, 0.65);
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.85);
+  font-size: var(--ct-size, 10px);
+  line-height: 1;
+}
+
+.ct-flake.is-dot {
+  width: var(--ct-size, 6px);
+  height: var(--ct-size, 6px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(198, 164, 106, 0.35) 100%);
+  box-shadow: 0 0 3px rgba(122, 41, 72, 0.16);
+}
+
+@keyframes ct-snow-fall {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(var(--ct-drift, 18px), 52vh, 0) rotate(120deg);
+  }
+  90% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(calc(var(--ct-drift, 18px) * -0.6), 104vh, 0) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+/* 4. Gold subtle sparkles on Hero / Promo */
+.ct-sparkle-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 89;
+  display: none;
+}
+
+html[data-seasonal-theme="christmas"][data-ct-fx-sparkles="on"][data-ct-place-hero="on"] .ct-sparkle-layer {
+  display: block;
+}
+
+.ct-sparkle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ct-gold);
+  opacity: 0;
+  transform: scale(0.5);
+  animation: ct-sparkle-twinkle var(--ct-dur, 4.5s) ease-in-out var(--ct-delay, 0s) infinite;
+  box-shadow: 0 0 8px rgba(198, 164, 106, 0.65);
+}
+
+@keyframes ct-sparkle-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.4); }
+  50% { opacity: 0.65; transform: scale(1.1); }
+}
+
+/* 5. Subtle Homepage Section Ornament Line */
+html[data-seasonal-theme="christmas"][data-ct-place-sections="on"][data-ct-fx-home="on"] .home-section-head::after,
+html[data-seasonal-theme="christmas"][data-ct-place-sections="on"][data-ct-fx-home="on"] .dandy-section-header::after {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ct-pine), var(--ct-gold), var(--ct-berry));
+}
+
+/* 6. Seasonal Product Badge (never modifies pricing or discounts) */
+.ct-product-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  margin-bottom: 4px;
+  width: fit-content;
+  pointer-events: none;
+}
+
+.ct-product-badge.tone-berry {
+  background: #F7E8ED;
+  color: #7A2948;
+  border: 1px solid #E9B8C7;
+}
+
+.ct-product-badge.tone-pine {
+  background: #ECF2EF;
+  color: #294B3D;
+  border: 1px solid rgba(41, 75, 61, 0.25);
+}
+
+.ct-product-badge.tone-gold {
+  background: #FAF5EB;
+  color: #6B5121;
+  border: 1px solid rgba(198, 164, 106, 0.55);
+}
+
+.ct-product-badge--detail {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  margin-bottom: 10px;
+}
+
+/* 7. Optional Dismissible Greeting Bar (non-popup, bottom corner, no audio) */
+.ct-greeting-bar {
+  position: fixed;
+  bottom: 20px;
+  inset-inline-end: 20px;
+  max-width: min(320px, calc(100vw - 32px));
+  z-index: 95;
+  background: var(--ct-ivory);
+  border: 1px solid rgba(198, 164, 106, 0.6);
+  border-inline-start: 4px solid var(--ct-pine);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 28px rgba(45, 36, 40, 0.14);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #2D2428;
+  font-family: var(--dandy-font-active-sans);
+}
+
+.ct-greeting-bar[hidden] {
+  display: none !important;
+}
+
+.ct-greeting-bar__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ECF2EF;
+  color: var(--ct-pine);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.9rem;
+}
+
+.ct-greeting-bar__title {
+  margin: 0 0 2px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ct-berry);
+}
+
+.ct-greeting-bar__msg {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: #5B4E54;
+}
+
+.ct-greeting-bar__close {
+  border: none;
+  background: transparent;
+  color: #75666D;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 0.9rem;
+  line-height: 1;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.ct-greeting-bar__close:hover {
+  color: var(--ct-berry);
+}
+
+@media (max-width: 767px) {
+  .ct-greeting-bar {
+    bottom: 72px; /* Clear mobile bottom navigation */
+    inset-inline: 12px;
+    max-width: none;
+  }
+}
+
+/* 8. Seasonal Promotional Banner */
+.ct-promo-banner {
+  margin: 18px auto 0;
+  max-width: var(--dandy-container-max, 1320px);
+  padding-inline: var(--dandy-container-px, 20px);
+}
+
+.ct-promo-banner__inner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #294B3D 0%, #3E3338 52%, #7A2948 100%);
+  color: #FCF8F7;
+  border: 1px solid rgba(198, 164, 106, 0.5);
+  box-shadow: 0 10px 28px rgba(45, 36, 40, 0.1);
+}
+
+.ct-promo-banner__media {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(198, 164, 106, 0.6);
+  flex-shrink: 0;
+}
+
+.ct-promo-banner__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ct-promo-banner__eyebrow {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #F2DEC0;
+  margin-bottom: 4px;
+}
+
+.ct-promo-banner__title {
+  margin: 0 0 4px;
+  font-size: clamp(1.05rem, 1.8vw, 1.35rem);
+  font-weight: 700;
+  color: #FCF8F7;
+}
+
+.ct-promo-banner__subtitle {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: rgba(252, 248, 247, 0.88);
+}
+
+.ct-promo-banner__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: var(--ct-gold);
+  color: #2D2428 !important;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.ct-promo-banner__cta:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .ct-promo-banner__inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .ct-promo-banner__media {
+    width: 100%;
+    height: 140px;
+  }
+  .ct-promo-banner__cta {
+    width: 100%;
+  }
+}
+
+/* 9. Subtle Footer winter border */
+html[data-seasonal-theme="christmas"][data-ct-place-footer="on"] .dandy-site-footer,
+html[data-seasonal-theme="christmas"][data-ct-place-footer="on"] footer {
+  border-top: 2px solid rgba(198, 164, 106, 0.45);
+}
+
+/* 10. Respect Reduced Motion — disable falling snow, canvas engine & sparkles */
+@media (prefers-reduced-motion: reduce) {
+  .ct-snow-canvas,
+  .ct-snow-layer,
+  .ct-sparkle-layer {
+    display: none !important;
+  }
+  .ct-flake,
+  .ct-sparkle {
+    animation: none !important;
+  }
+}

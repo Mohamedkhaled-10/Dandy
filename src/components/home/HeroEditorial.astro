@@ -1,9 +1,11 @@
 ---
 /**
- * DANDY COSMETICS — EDITORIAL HERO SECTION (STUDIO SYNCHRONIZED)
+ * DANDY COSMETICS — ADVANCED HERO BUILDER SECTION (12 TEMPLATES)
  * Supports Studio multi-slide responsive images (desktop/mobile <picture>),
- * editable slide title/subtitle/CTA copy with grounded Botanical Editorial fallbacks,
- * accessible slide controls, and live STUDIO_UPDATE_STATE preview updates.
+ * per-slide optional template override, optional eyebrow/badge/secondary CTA,
+ * editorial collage secondary imagery, allowlisted Dandy Rose design tokens,
+ * responsive breakpoint overrides, accessible carousel motion, and live
+ * STUDIO_UPDATE_STATE preview updates.
  */
 import Icon from '../ui/Icon.astro';
 import type { Locale } from '../../i18n/types';
@@ -11,21 +13,59 @@ import { buildLocalizedPath } from '../../i18n/routes';
 import {
   DEFAULT_HERO_SLIDE,
   DEFAULT_HERO_SLIDE_EN,
+  buildHeroStyleVars,
+  getHeroZoomScaleCss,
+  resolveBentoConfig,
+  resolveBotanicalConfig,
+  resolveEffectiveMobileTemplate,
+  resolveEffectiveSlideTemplate,
+  resolveHeroCarousel,
+  resolveHeroCtaColor,
+  resolveHeroCtaVariant,
   resolveHeroMeta,
+  resolveHeroMobileTemplate,
+  resolveHeroPresentation,
+  resolveHeroTemplate,
+  resolveMobilePresentation,
+  sanitizeHeroHighlights,
+  sanitizeHeroInfoItems,
+  type HeroCarouselConfig,
   type HeroMetaConfig,
+  type HeroMobilePresentationConfig,
+  type HeroMobileTemplateId,
+  type HeroPresentationConfig,
+  type HeroTemplateId,
   type ResolvedHeroSlide,
 } from '../../scripts/homepage-studio';
 
 export interface Props {
   slides?: ResolvedHeroSlide[];
   heroMeta?: HeroMetaConfig;
+  heroTemplate?: HeroTemplateId;
+  heroPresentation?: HeroPresentationConfig;
+  heroCarousel?: HeroCarouselConfig;
+  mobileHeroTemplate?: HeroMobileTemplateId;
+  mobilePresentation?: HeroMobilePresentationConfig;
   hidden?: boolean;
   locale?: Locale;
 }
 
-const { slides = [], heroMeta, hidden = false, locale = 'ar' } = Astro.props;
+const {
+  slides = [],
+  heroMeta,
+  heroTemplate,
+  heroPresentation,
+  heroCarousel,
+  mobileHeroTemplate,
+  mobilePresentation,
+  hidden = false,
+  locale = 'ar',
+} = Astro.props;
 const isEn = locale === 'en';
 const resolvedMeta = resolveHeroMeta(heroMeta, locale);
+const globalTemplate = resolveHeroTemplate(heroTemplate);
+const globalMobileTemplate = resolveHeroMobileTemplate(mobileHeroTemplate);
+const resolvedCarousel = resolveHeroCarousel(heroCarousel);
 const defaultHeroSlide = isEn ? DEFAULT_HERO_SLIDE_EN : DEFAULT_HERO_SLIDE;
 const activeSlides: ResolvedHeroSlide[] =
   slides.length > 0
@@ -33,50 +73,232 @@ const activeSlides: ResolvedHeroSlide[] =
     : [{ index: 0, ...defaultHeroSlide, hasCustomCopy: false }];
 
 const firstSlide = activeSlides[0];
+const effectiveFirstTemplate = resolveEffectiveSlideTemplate(firstSlide, globalTemplate);
+const effectiveFirstMobileTemplate = resolveEffectiveMobileTemplate(firstSlide, globalMobileTemplate);
+const mobPres = resolveMobilePresentation(mobilePresentation, effectiveFirstMobileTemplate);
+const resolvedPres = resolveHeroPresentation(heroPresentation, effectiveFirstTemplate);
+const heroStyleVars = buildHeroStyleVars(resolvedPres, firstSlide);
 const multiSlide = activeSlides.length > 1;
 const firstCtaHref = firstSlide.link?.startsWith('/')
   ? buildLocalizedPath(firstSlide.link, locale)
   : firstSlide.link || buildLocalizedPath('/all-products', locale);
-const aboutHref = buildLocalizedPath('/about-us', locale);
+const firstKicker = firstSlide.eyebrow || resolvedMeta.kicker;
+const firstSecLabel = firstSlide.secondaryCtaLabel || resolvedMeta.secondaryCtaLabel;
+const firstSecHref = firstSlide.secondaryCtaHref || resolvedMeta.secondaryCtaHref;
+const firstPrimaryVariant = resolveHeroCtaVariant(firstSlide.primaryCtaVariant, 'filled');
+const firstPrimaryColor = resolveHeroCtaColor(firstSlide.primaryCtaColor, 'deep-rose');
+const firstSecondaryVariant = resolveHeroCtaVariant(firstSlide.secondaryCtaVariant, 'outline');
+const firstSecondaryColor = resolveHeroCtaColor(firstSlide.secondaryCtaColor, 'deep-rose');
+const firstPrimaryVisible =
+  firstSlide.showPrimaryCta !== false && Boolean(firstSlide.buttonText?.trim());
+const firstSecondaryVisible =
+  firstSlide.showSecondaryCta !== false && Boolean(firstSecLabel?.trim());
+const firstActionsVisible = firstPrimaryVisible || firstSecondaryVisible;
+const firstCollageItems = [
+  firstSlide.collageImage2
+    ? {
+        src: firstSlide.collageImage2,
+        alt: firstSlide.collageImage2Alt || firstSlide.alt || firstSlide.title,
+        fit: firstSlide.collageImage2Fit || 'cover',
+        fx: firstSlide.collageImage2FocalX ?? 50,
+        fy: firstSlide.collageImage2FocalY ?? 50,
+        scale: firstSlide.collageImage2Scale ?? 100,
+        fallback: '/assets/images/hero/hero-2.jpg',
+        slot: '2',
+      }
+    : null,
+  firstSlide.collageImage3
+    ? {
+        src: firstSlide.collageImage3,
+        alt: firstSlide.collageImage3Alt || firstSlide.alt || firstSlide.title,
+        fit: firstSlide.collageImage3Fit || 'cover',
+        fx: firstSlide.collageImage3FocalX ?? 50,
+        fy: firstSlide.collageImage3FocalY ?? 50,
+        scale: firstSlide.collageImage3Scale ?? 100,
+        fallback: '/assets/images/hero/hero-3.jpg',
+        slot: '3',
+      }
+    : null,
+].filter((x): x is NonNullable<typeof x> => Boolean(x));
+const firstCollageExtras = firstCollageItems.map((i) => i.src);
+const isCollageTemplate =
+  effectiveFirstTemplate === 'editorial-collage' ||
+  effectiveFirstTemplate === 'premium-bento-campaign';
+const botCfg = resolveBotanicalConfig(resolvedPres.botanical);
+const benCfg = resolveBentoConfig(resolvedPres.bento);
+const firstInfoItems = sanitizeHeroInfoItems(firstSlide.infoItems);
+const firstHighlights = sanitizeHeroHighlights(firstSlide.highlights);
+const showInfoRail =
+  effectiveFirstTemplate === 'botanical-product-editorial' &&
+  botCfg.showInfoRail &&
+  firstInfoItems.length > 0;
+const showHighlights =
+  effectiveFirstTemplate === 'premium-bento-campaign' &&
+  benCfg.showHighlights &&
+  firstHighlights.length > 0;
+const respM = resolvedPres.responsive?.mobile;
+const respT = resolvedPres.responsive?.tablet;
+const respD = resolvedPres.responsive?.desktop;
+const showArrowsControl = multiSlide && resolvedCarousel.showArrows;
+const showDotsControl = multiSlide && resolvedCarousel.showDots;
+const showControlsBar = showArrowsControl || showDotsControl;
 ---
 
 <section
   class="dandy-hero"
   aria-label={isEn ? 'Dandy Natural Skin & Hair Care' : 'داندي للعناية الطبيعية بالبشرة والشعر'}
   data-studio-section="hero"
+  data-hero-template={effectiveFirstTemplate}
+  data-hero-global-template={globalTemplate}
+  data-hero-text-align={resolvedPres.textAlign}
+  data-hero-copy-pos={resolvedPres.copyPosition}
+  data-hero-vpos={resolvedPres.verticalPos}
+  data-hero-gap={resolvedPres.gapPreset}
+  data-hero-padding={resolvedPres.paddingPreset}
+  data-hero-dir={resolvedPres.direction}
+  data-hero-ratio={resolvedPres.visualRatio}
+  data-hero-object-fit={firstSlide.objectFit || resolvedPres.objectFit}
+  data-hero-global-object-fit={resolvedPres.objectFit}
+  data-hero-heading-size={resolvedPres.headingSize}
+  data-hero-subtitle-size={resolvedPres.subtitleSize}
+  data-hero-heading-weight={resolvedPres.headingWeight}
+  data-hero-bg={resolvedPres.bgPreset}
+  data-hero-gradient={resolvedPres.bgGradient}
+  data-hero-text-color={resolvedPres.textColor}
+  data-hero-radius={resolvedPres.radiusPreset}
+  data-hero-shadow={resolvedPres.shadowPreset}
+  data-hero-overlay-pos={resolvedPres.overlayPos}
+  data-hero-transition={resolvedCarousel.transition}
+  data-hero-m-align={respM?.textAlign}
+  data-hero-m-pos={respM?.copyPosition}
+  data-hero-m-hsize={respM?.headingSize}
+  data-hero-m-order={respM?.stackOrder}
+  data-hero-m-pad={respM?.paddingPreset}
+  data-hero-t-align={respT?.textAlign}
+  data-hero-t-pos={respT?.copyPosition}
+  data-hero-t-hsize={respT?.headingSize}
+  data-hero-t-order={respT?.stackOrder}
+  data-hero-t-pad={respT?.paddingPreset}
+  data-hero-d-align={respD?.textAlign}
+  data-hero-d-pos={respD?.copyPosition}
+  data-hero-d-hsize={respD?.headingSize}
+  data-hero-d-pad={respD?.paddingPreset}
+  data-has-collage={firstCollageExtras.length > 0 ? 'true' : undefined}
+  data-collage-count={firstCollageExtras.length > 0 ? String(firstCollageExtras.length) : undefined}
+  data-bot-shape={botCfg.backdropShape}
+  data-bot-color={botCfg.backdropColor}
+  data-bot-density={botCfg.density}
+  data-bot-deco={botCfg.showDecorations ? 'on' : 'off'}
+  data-bot-dew={botCfg.showDewAccents ? 'on' : 'off'}
+  data-bot-shadow={botCfg.showShadow ? botCfg.shadowIntensity : 'off'}
+  data-bot-rail={botCfg.showInfoRail ? 'on' : 'off'}
+  data-bento-layout={benCfg.layout}
+  data-bento-img-shape={benCfg.imageShape}
+  data-bento-shapes={benCfg.showShapes ? benCfg.shapeStyle : 'off'}
+  data-bento-shape-color={benCfg.shapeColor}
+  data-bento-spacing={benCfg.spacing}
+  data-bento-overlap={benCfg.overlap}
+  data-bento-mobile-order={benCfg.mobileOrder}
+  data-bento-highlights={benCfg.showHighlights ? 'on' : 'off'}
+  data-hero-mobile-global-template={globalMobileTemplate}
+  data-hero-mobile-template={effectiveFirstMobileTemplate}
+  data-mob-density={mobPres.density}
+  data-mob-fit={mobPres.objectFit}
+  data-mob-zoom={mobPres.imageZoom}
+  data-mob-height={mobPres.imageHeight}
+  data-mob-img-pos={mobPres.imagePosition}
+  data-mob-show-desc={mobPres.showDescription ? 'on' : 'off'}
+  data-mob-show-badge={mobPres.showBadge ? 'on' : 'off'}
+  data-mob-show-deco={mobPres.showDecorations ? 'on' : 'off'}
+  data-mob-primary-cta={mobPres.showPrimaryCta === false ? 'false' : mobPres.showPrimaryCta === true ? 'true' : 'auto'}
+  data-mob-secondary-cta={mobPres.showSecondaryCta === false ? 'false' : mobPres.showSecondaryCta === true ? 'true' : 'auto'}
+  data-mob-cta-layout={mobPres.ctaLayout}
+  data-mob-cta-align={mobPres.ctaAlign}
+  data-mob-arrows={mobPres.showCarouselArrows ? 'on' : 'off'}
+  data-mob-dots={mobPres.showCarouselDots ? 'on' : 'off'}
+  data-has-mob-eyebrow={firstSlide.mobileEyebrow ? 'true' : undefined}
+  data-has-mob-title={firstSlide.mobileTitle ? 'true' : undefined}
+  data-has-mob-subtitle={firstSlide.mobileSubtitle ? 'true' : undefined}
+  style={heroStyleVars}
   hidden={hidden || undefined}
 >
   <div class="dandy-container dandy-hero-grid">
     <div class="dandy-hero-copy">
-      <p class="dandy-hero-kicker" data-hero-kicker dir="auto" data-dandy-entrance="0">
-        {resolvedMeta.kicker}
+      <span
+        class="dandy-hero-badge"
+        data-hero-badge
+        dir="auto"
+        hidden={!firstSlide.badge || undefined}
+      >
+        {firstSlide.badge || ''}
+      </span>
+
+      <p
+        class="dandy-hero-kicker"
+        data-hero-kicker
+        data-default-kicker={resolvedMeta.kicker}
+        dir="auto"
+        data-dandy-entrance="0"
+      >
+        <span class="dandy-copy-desktop" data-hero-kicker-desktop>{firstKicker}</span>
+        <span class="dandy-copy-mobile" data-hero-kicker-mobile>{firstSlide.mobileEyebrow || ''}</span>
       </p>
 
       <h1 class="dandy-hero-title" data-hero-title dir="auto" data-dandy-entrance="1">
-        {firstSlide.title}
+        <span class="dandy-copy-desktop" data-hero-title-desktop>{firstSlide.title}</span>
+        <span class="dandy-copy-mobile" data-hero-title-mobile>{firstSlide.mobileTitle || ''}</span>
       </h1>
 
       <p class="dandy-hero-subtitle" data-hero-subtitle dir="auto" data-dandy-entrance="2">
-        {firstSlide.subtitle}
+        <span class="dandy-copy-desktop" data-hero-subtitle-desktop>{firstSlide.subtitle}</span>
+        <span class="dandy-copy-mobile" data-hero-subtitle-mobile>{firstSlide.mobileSubtitle || ''}</span>
       </p>
 
-      <div class="dandy-hero-actions" data-dandy-entrance="3">
+      <div
+        class="dandy-hero-actions"
+        data-hero-actions
+        data-dandy-entrance="3"
+        hidden={!firstActionsVisible || undefined}
+      >
         <a
           href={firstCtaHref}
           class="dandy-btn dandy-btn--editorial dandy-hero-cta"
           data-hero-cta
+          data-cta-variant={firstPrimaryVariant}
+          data-cta-color={firstPrimaryColor}
+          hidden={!firstPrimaryVisible || undefined}
         >
           <span data-hero-cta-label dir="auto">{firstSlide.buttonText}</span>
           <Icon name={isEn ? 'arrow-right' : 'arrow-left'} size={16} strokeWidth={1.85} />
         </a>
         <a
-          href={resolvedMeta.secondaryCtaHref}
+          href={firstSecHref}
           class="dandy-btn dandy-btn--outline dandy-hero-secondary-cta"
           data-hero-secondary-cta
+          data-cta-variant={firstSecondaryVariant}
+          data-cta-color={firstSecondaryColor}
+          data-default-label={resolvedMeta.secondaryCtaLabel}
+          data-default-href={resolvedMeta.secondaryCtaHref}
+          hidden={!firstSecondaryVisible || undefined}
         >
-          <span data-hero-secondary-label dir="auto">{resolvedMeta.secondaryCtaLabel}</span>
+          <span data-hero-secondary-label dir="auto">{firstSecLabel}</span>
         </a>
       </div>
+
+      <dl
+        class="dandy-hero-highlights"
+        data-hero-highlights
+        hidden={!showHighlights || undefined}
+        aria-label={isEn ? 'Campaign highlights' : 'أبرز تفاصيل الحملة'}
+      >
+        {firstHighlights.map((item) => (
+          <div class="dandy-hero-highlight-item">
+            {item.label && <dt dir="auto">{item.label}</dt>}
+            {item.value && <dd class="dandy-hero-highlight-val" dir="auto">{item.value}</dd>}
+            {item.description && <dd class="dandy-hero-highlight-desc" dir="auto">{item.description}</dd>}
+          </div>
+        ))}
+      </dl>
     </div>
 
     <div class="dandy-hero-visual">
@@ -85,53 +307,195 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
         data-hero-carousel
         data-active-index="0"
         data-slide-count={activeSlides.length}
+        data-transition={resolvedCarousel.transition}
+        data-autoplay={resolvedCarousel.autoplay ? 'true' : 'false'}
+        data-show-arrows={resolvedCarousel.showArrows ? 'true' : 'false'}
+        data-show-dots={resolvedCarousel.showDots ? 'true' : 'false'}
+        data-pause-hover={resolvedCarousel.pauseOnHover ? 'true' : 'false'}
+        data-pause-focus={resolvedCarousel.pauseOnFocus ? 'true' : 'false'}
+        data-keyboard-nav={resolvedCarousel.keyboardNav ? 'true' : 'false'}
+        data-default-duration={resolvedCarousel.defaultDuration}
+        data-christmas-snow-surface="hero"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label={isEn ? 'Featured slides' : 'شرائح العرض الرئيسية'}
+        tabindex="0"
       >
+        <div class="dandy-botanical-stage" aria-hidden="true" data-hero-botanical-layer>
+          <span class="dandy-botanical-backdrop" data-hero-botanical-backdrop></span>
+          <svg
+            class="dandy-botanical-foliage is-primary"
+            viewBox="0 0 220 260"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M188 242C154 188 122 126 112 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M134 156C106 142 74 134 42 138C64 166 96 176 134 156Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M124 114C152 94 176 74 198 52C170 50 138 68 124 114Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M116 74C92 56 64 46 38 42C52 72 80 86 116 74Z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.15"/>
+            <path d="M150 194C178 176 200 156 212 134C186 136 160 156 150 194Z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.1"/>
+          </svg>
+          <svg
+            class="dandy-botanical-foliage is-secondary"
+            viewBox="0 0 180 200"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M22 182C56 138 98 92 146 28" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M62 132C46 106 42 78 48 52C74 70 82 102 62 132Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.1"/>
+            <path d="M98 92C122 86 146 88 168 100C148 118 120 120 98 92Z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.1"/>
+            <circle cx="152" cy="22" r="4" fill="currentColor" fill-opacity="0.26"/>
+          </svg>
+          <span class="dandy-botanical-dew is-a"></span>
+          <span class="dandy-botanical-dew is-b"></span>
+          <span class="dandy-botanical-dew is-c"></span>
+          <span class="dandy-botanical-shadow" data-hero-botanical-shadow></span>
+        </div>
+
+        <div class="dandy-bento-shapes" aria-hidden="true" data-hero-bento-shapes>
+          <span class="dandy-bento-shape is-main"></span>
+          <span class="dandy-bento-shape is-accent"></span>
+          <span class="dandy-bento-shape is-dot"></span>
+        </div>
+
         <div class="dandy-hero-slides" data-hero-slides data-dandy-media-settle>
-          {activeSlides.map((slide, idx) => (
-            <figure
-              class:list={['dandy-hero-frame', { 'is-active': idx === 0 }]}
-              data-hero-slide={idx}
-              data-duration={slide.durationSeconds}
-              data-title={slide.title}
-              data-subtitle={slide.subtitle}
-              data-button-text={slide.buttonText}
-              data-link={slide.link?.startsWith('/') ? buildLocalizedPath(slide.link, locale) : slide.link}
-              aria-hidden={idx === 0 ? 'false' : 'true'}
-            >
-              <picture>
-                {slide.mobileImage && slide.mobileImage !== slide.desktopImage && (
-                  <source media="(max-width: 767px)" srcset={slide.mobileImage} data-hero-mobile-source />
+          {activeSlides.map((slide, idx) => {
+            const slideFocal =
+              typeof slide.focalPointX === 'number' && typeof slide.focalPointY === 'number'
+                ? `${slide.focalPointX}% ${slide.focalPointY}%`
+                : '';
+            const slideMobFocal =
+              typeof slide.mobileFocalPointX === 'number' && typeof slide.mobileFocalPointY === 'number'
+                ? `${slide.mobileFocalPointX}% ${slide.mobileFocalPointY}%`
+                : '';
+            const slideZoom = slide.zoom ? getHeroZoomScaleCss(slide.zoom) : '';
+            const frameStyle = [
+              slideFocal ? `--slide-focal:${slideFocal}` : '',
+              slideMobFocal ? `--slide-focal-m:${slideMobFocal}` : '',
+              slideZoom ? `--slide-zoom:${slideZoom}` : '',
+            ]
+              .filter(Boolean)
+              .join(';');
+            return (
+              <figure
+                class:list={['dandy-hero-frame', { 'is-active': idx === 0, 'is-slide-hidden': slide.hidden === true }]}
+                data-hero-slide={idx}
+                data-duration={slide.durationSeconds}
+                data-title={slide.title}
+                data-subtitle={slide.subtitle}
+                data-eyebrow={slide.eyebrow || ''}
+                data-badge={slide.badge || ''}
+                data-button-text={slide.buttonText}
+                data-link={slide.link?.startsWith('/') ? buildLocalizedPath(slide.link, locale) : slide.link}
+                data-show-primary-cta={slide.showPrimaryCta === false ? 'false' : slide.showPrimaryCta === true ? 'true' : ''}
+                data-primary-cta-variant={resolveHeroCtaVariant(slide.primaryCtaVariant, 'filled')}
+                data-primary-cta-color={resolveHeroCtaColor(slide.primaryCtaColor, 'deep-rose')}
+                data-secondary-label={slide.secondaryCtaLabel || ''}
+                data-secondary-href={slide.secondaryCtaHref || ''}
+                data-show-secondary-cta={slide.showSecondaryCta === false ? 'false' : slide.showSecondaryCta === true ? 'true' : ''}
+                data-secondary-cta-variant={resolveHeroCtaVariant(slide.secondaryCtaVariant, 'outline')}
+                data-secondary-cta-color={resolveHeroCtaColor(slide.secondaryCtaColor, 'deep-rose')}
+                data-custom-template={slide.customTemplate || ''}
+                data-custom-mobile-template={slide.customMobileTemplate || ''}
+                data-mobile-title={slide.mobileTitle || ''}
+                data-mobile-subtitle={slide.mobileSubtitle || ''}
+                data-mobile-eyebrow={slide.mobileEyebrow || ''}
+                data-object-fit={slide.objectFit || ''}
+                data-collage-2={slide.collageImage2 || ''}
+                data-collage-3={slide.collageImage3 || ''}
+                data-collage-2-alt={slide.collageImage2Alt || ''}
+                data-collage-3-alt={slide.collageImage3Alt || ''}
+                data-collage-2-fit={slide.collageImage2Fit || ''}
+                data-collage-3-fit={slide.collageImage3Fit || ''}
+                data-collage-2-fx={slide.collageImage2FocalX ?? ''}
+                data-collage-2-fy={slide.collageImage2FocalY ?? ''}
+                data-collage-3-fx={slide.collageImage3FocalX ?? ''}
+                data-collage-3-fy={slide.collageImage3FocalY ?? ''}
+                data-collage-2-scale={slide.collageImage2Scale ?? ''}
+                data-collage-3-scale={slide.collageImage3Scale ?? ''}
+                data-info-items={slide.infoItems?.length ? JSON.stringify(slide.infoItems) : ''}
+                data-highlights={slide.highlights?.length ? JSON.stringify(slide.highlights) : ''}
+                style={frameStyle || undefined}
+                aria-hidden={idx === 0 ? 'false' : 'true'}
+              >
+                <picture>
+                  {slide.mobileImage && slide.mobileImage !== slide.desktopImage && (
+                    <source media="(max-width: 767px)" srcset={slide.mobileImage} data-hero-mobile-source />
+                  )}
+                  <img
+                    src={slide.desktopImage}
+                    data-desktop-src={slide.desktopImage}
+                    data-mobile-src={slide.mobileImage || ''}
+                    alt={
+                      slide.alt ||
+                      slide.title ||
+                      (isEn
+                        ? 'Dandy Cosmetics natural botanical skincare essentials'
+                        : 'مستحضرات داندي للعناية بالبشرة بتركيبات نباتية طبيعية')
+                    }
+                    width="1376"
+                    height="768"
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding={idx === 0 ? 'sync' : 'async'}
+                    fetchpriority={idx === 0 ? 'high' : 'auto'}
+                    referrerpolicy="no-referrer"
+                    class="dandy-hero-img"
+                    onerror="this.onerror=null;this.src='/assets/images/hero/hero-1.jpg';"
+                  />
+                </picture>
+                {slide.hidden && (
+                  <span class="dandy-hero-hidden-pill">{isEn ? 'Hidden' : 'مخفية'}</span>
                 )}
-                <img
-                  src={slide.desktopImage}
-                  data-desktop-src={slide.desktopImage}
-                  data-mobile-src={slide.mobileImage || ''}
-                  alt={
-                    slide.title ||
-                    (isEn
-                      ? 'Dandy Cosmetics natural botanical skincare essentials'
-                      : 'مستحضرات داندي للعناية بالبشرة بتركيبات نباتية طبيعية')
-                  }
-                  width="1376"
-                  height="768"
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  decoding={idx === 0 ? 'sync' : 'async'}
-                  fetchpriority={idx === 0 ? 'high' : 'auto'}
-                  referrerpolicy="no-referrer"
-                  class="dandy-hero-img"
-                  onerror="this.onerror=null;this.src='/assets/images/hero/hero-1.jpg';"
-                />
-              </picture>
+              </figure>
+            );
+          })}
+        </div>
+
+        <div
+          class="dandy-hero-collage-extras"
+          data-hero-collage-extras
+          hidden={firstCollageItems.length === 0 || !isCollageTemplate || undefined}
+        >
+          {firstCollageItems.map((item) => (
+            <figure
+              class={`dandy-hero-collage-item is-slot-${item.slot}`}
+              style={`--ci-fit:${item.fit};--ci-pos:${item.fx}% ${item.fy}%;--ci-scale:${(item.scale / 100).toFixed(2)};`}
+            >
+              <img
+                src={item.src}
+                alt={item.alt}
+                width="640"
+                height="480"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                onerror={`this.onerror=null;this.src='${item.fallback}';`}
+              />
             </figure>
           ))}
         </div>
 
-        <div class="dandy-hero-controls" data-hero-controls hidden={!multiSlide || undefined}>
+        <dl
+          class="dandy-hero-info-rail"
+          data-hero-info-rail
+          hidden={!showInfoRail || undefined}
+          aria-label={isEn ? 'Product details' : 'تفاصيل المنتج'}
+        >
+          {firstInfoItems.map((item) => (
+            <div class="dandy-hero-info-row">
+              <dt dir="auto">{item.label}</dt>
+              <dd dir="auto">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div class="dandy-hero-controls" data-hero-controls hidden={!showControlsBar || undefined}>
           <button
             type="button"
             class="dandy-hero-nav-btn"
             data-hero-prev
             aria-label={isEn ? 'Previous slide' : 'الشريحة السابقة'}
+            hidden={!showArrowsControl || undefined}
           >
             <Icon name={isEn ? 'chevron-left' : 'chevron-right'} size={16} strokeWidth={2} />
           </button>
@@ -141,6 +505,7 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
             role="tablist"
             aria-label={isEn ? 'Select slide' : 'اختيار شريحة العرض'}
             data-hero-dots
+            hidden={!showDotsControl || undefined}
           >
             {activeSlides.map((_, idx) => (
               <button
@@ -159,6 +524,7 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
             class="dandy-hero-nav-btn"
             data-hero-next
             aria-label={isEn ? 'Next slide' : 'الشريحة التالية'}
+            hidden={!showArrowsControl || undefined}
           >
             <Icon name={isEn ? 'chevron-right' : 'chevron-left'} size={16} strokeWidth={2} />
           </button>
@@ -199,6 +565,9 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     border-bottom: 1px solid var(--dandy-border-subtle);
     padding-block: clamp(32px, 4.5vw, 64px);
     overflow-x: clip;
+    --dandy-hero-gap-val: clamp(24px, 3.6vw, 56px);
+    --dandy-hero-radius-val: var(--dandy-radius-md);
+    --dandy-hero-shadow-val: none;
   }
 
   .dandy-hero-grid {
@@ -208,7 +577,7 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
       "copy visual"
       "facts visual";
     align-items: center;
-    column-gap: clamp(24px, 3.6vw, 56px);
+    column-gap: var(--dandy-hero-gap-val);
     row-gap: 18px;
   }
 
@@ -218,8 +587,25 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 18px;
+    gap: 16px;
     min-width: 0;
+  }
+
+  .dandy-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: var(--dandy-radius-pill);
+    background-color: rgba(157, 27, 77, 0.1);
+    color: var(--dandy-accent-text);
+    border: 1px solid rgba(157, 27, 77, 0.22);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .dandy-hero-badge[hidden] {
+    display: none;
   }
 
   .dandy-hero-kicker {
@@ -240,6 +626,7 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     color: var(--dandy-ink-primary);
     text-wrap: balance;
     max-width: 18ch;
+    overflow-wrap: break-word;
   }
 
   html[lang="en"] .dandy-hero-title {
@@ -252,6 +639,7 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     line-height: 1.78;
     color: var(--dandy-ink-secondary);
     max-width: 54ch;
+    overflow-wrap: break-word;
   }
 
   html[lang="en"] .dandy-hero-subtitle {
@@ -266,8 +654,123 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     padding-top: 6px;
   }
 
+  .dandy-hero-actions[hidden],
+  .dandy-hero-cta[hidden],
+  .dandy-hero-secondary-cta[hidden] {
+    display: none !important;
+  }
+
   .dandy-hero-cta {
     padding-inline: 26px;
+  }
+
+  /* Universal Hero CTA Variants & Approved Dandy Rose Color Presets */
+  .dandy-hero-actions [data-cta-color="deep-rose"] {
+    --cta-bg: #a83f63;
+    --cta-hover: #7a2948;
+    --cta-fg: #ffffff;
+    --cta-border: #a83f63;
+    --cta-ink: #7a2948;
+    --cta-soft: #f7e8ed;
+  }
+
+  .dandy-hero-actions [data-cta-color="signature-pink"] {
+    --cta-bg: #c65a7c;
+    --cta-hover: #a83f63;
+    --cta-fg: #2d2428;
+    --cta-border: #c65a7c;
+    --cta-ink: #7a2948;
+    --cta-soft: #f7e8ed;
+  }
+
+  .dandy-hero-actions [data-cta-color="dark-berry"] {
+    --cta-bg: #7a2948;
+    --cta-hover: #2d2428;
+    --cta-fg: #fcf8f7;
+    --cta-border: #7a2948;
+    --cta-ink: #7a2948;
+    --cta-soft: #f7e8ed;
+  }
+
+  .dandy-hero-actions [data-cta-color="warm-ivory"] {
+    --cta-bg: #fcf8f7;
+    --cta-hover: #f7e8ed;
+    --cta-fg: #7a2948;
+    --cta-border: #e9b8c7;
+    --cta-ink: #7a2948;
+    --cta-soft: #f7e8ed;
+  }
+
+  .dandy-hero-actions [data-cta-variant="filled"] {
+    background-color: var(--cta-bg, #a83f63);
+    border: 1px solid var(--cta-border, #a83f63);
+    color: var(--cta-fg, #ffffff);
+  }
+
+  .dandy-hero-actions [data-cta-variant="filled"]:hover {
+    background-color: var(--cta-hover, #7a2948);
+    border-color: var(--cta-hover, #7a2948);
+    color: #ffffff;
+  }
+
+  .dandy-hero-actions [data-cta-variant="filled"][data-cta-color="warm-ivory"]:hover {
+    background-color: #f7e8ed;
+    border-color: #a83f63;
+    color: #7a2948;
+  }
+
+  .dandy-hero-actions [data-cta-variant="outline"] {
+    background-color: transparent;
+    border: 1.5px solid var(--cta-border, #a83f63);
+    color: var(--cta-ink, #7a2948);
+  }
+
+  .dandy-hero-actions [data-cta-variant="outline"]:hover {
+    background-color: var(--cta-soft, #f7e8ed);
+    border-color: var(--cta-hover, #7a2948);
+    color: var(--cta-ink, #7a2948);
+  }
+
+  .dandy-hero-actions [data-cta-variant="text"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: var(--cta-ink, #7a2948);
+    padding-inline: 8px;
+    min-height: 40px;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 6px;
+    text-decoration-color: var(--cta-border, #a83f63);
+  }
+
+  .dandy-hero-actions [data-cta-variant="text"]:hover {
+    color: var(--cta-bg, #a83f63);
+    text-decoration-color: var(--cta-hover, #7a2948);
+    background-color: transparent;
+  }
+
+  /* High-contrast adaptation on dark photography/gradient templates */
+  .dandy-hero:is([data-hero-template="full-bleed"], [data-hero-template="cinematic-bottom-caption"], [data-hero-bg="deep-rose"], [data-hero-gradient="dark-plum"]) .dandy-hero-actions [data-cta-variant="outline"] {
+    color: #fcf8f7;
+    border-color: rgba(252, 248, 247, 0.78);
+    background-color: rgba(45, 36, 40, 0.24);
+    backdrop-filter: blur(6px);
+  }
+
+  .dandy-hero:is([data-hero-template="full-bleed"], [data-hero-template="cinematic-bottom-caption"], [data-hero-bg="deep-rose"], [data-hero-gradient="dark-plum"]) .dandy-hero-actions [data-cta-variant="outline"]:hover {
+    color: #fcf8f7;
+    border-color: #e9b8c7;
+    background-color: rgba(168, 63, 99, 0.42);
+  }
+
+  .dandy-hero:is([data-hero-template="full-bleed"], [data-hero-template="cinematic-bottom-caption"], [data-hero-bg="deep-rose"], [data-hero-gradient="dark-plum"]) .dandy-hero-actions [data-cta-variant="text"] {
+    color: #fcf8f7;
+    text-decoration-color: #e9b8c7;
+  }
+
+  .dandy-hero:is([data-hero-template="full-bleed"], [data-hero-template="cinematic-bottom-caption"], [data-hero-bg="deep-rose"], [data-hero-gradient="dark-plum"]) .dandy-hero-actions [data-cta-variant="text"]:hover {
+    color: #e9b8c7;
+    text-decoration-color: #fcf8f7;
   }
 
   .dandy-hero-facts {
@@ -312,13 +815,21 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
   .dandy-hero-carousel {
     position: relative;
     width: 100%;
+    outline: none;
+  }
+
+  .dandy-hero-carousel:focus-visible {
+    outline: 2px solid var(--dandy-accent-primary);
+    outline-offset: 4px;
+    border-radius: var(--dandy-hero-radius-val);
   }
 
   .dandy-hero-slides {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: var(--dandy-radius-md);
+    border-radius: var(--dandy-hero-radius-val);
+    box-shadow: var(--dandy-hero-shadow-val);
     overflow: hidden;
     background-color: var(--dandy-bg-stage);
     border: 1px solid var(--dandy-border-subtle);
@@ -332,7 +843,15 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     height: 100%;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 420ms var(--dandy-ease-standard);
+    transition: opacity 420ms var(--dandy-ease-standard), transform 460ms var(--dandy-ease-out);
+  }
+
+  .dandy-hero[data-hero-transition="slide"] .dandy-hero-frame {
+    transform: translate3d(28px, 0, 0);
+  }
+
+  html[dir="rtl"] .dandy-hero[data-hero-transition="slide"] .dandy-hero-frame {
+    transform: translate3d(-28px, 0, 0);
   }
 
   .dandy-hero-frame.is-active {
@@ -340,6 +859,20 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     opacity: 1;
     pointer-events: auto;
     z-index: 1;
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .dandy-hero-hidden-pill {
+    position: absolute;
+    top: 10px;
+    inset-inline-start: 10px;
+    z-index: 4;
+    padding: 3px 9px;
+    border-radius: var(--dandy-radius-pill);
+    background: rgba(17, 24, 39, 0.78);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
   }
 
   .dandy-hero-frame picture {
@@ -353,7 +886,22 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     width: 100%;
     height: 100%;
     object-fit: contain;
-    object-position: center;
+    object-position: var(--slide-focal, var(--dandy-hero-focal, 50% 50%));
+    transform: scale(var(--slide-zoom, var(--dandy-hero-zoom, 1)));
+    transform-origin: var(--slide-focal, var(--dandy-hero-focal, 50% 50%));
+    transition: transform 420ms var(--dandy-ease-standard);
+  }
+
+  .dandy-hero[data-hero-object-fit="cover"] .dandy-hero-frame img {
+    object-fit: cover;
+  }
+
+  .dandy-hero[data-hero-object-fit="contain"] .dandy-hero-frame img {
+    object-fit: contain;
+  }
+
+  .dandy-hero-collage-extras {
+    display: none;
   }
 
   .dandy-hero-controls {
@@ -364,7 +912,9 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
     margin-top: 12px;
   }
 
-  .dandy-hero-controls[hidden] {
+  .dandy-hero-controls[hidden],
+  .dandy-hero-nav-btn[hidden],
+  .dandy-hero-dots[hidden] {
     display: none;
   }
 
@@ -413,381 +963,1781 @@ const aboutHref = buildLocalizedPath('/about-us', locale);
 
   .dandy-hero-dot.is-active {
     width: 22px;
-    background-color: var(--dandy-ink-primary);
+    background-color: var(--dandy-accent-primary);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .dandy-hero-frame,
+    .dandy-hero-frame img,
     .dandy-hero-dot {
-      transition: none;
+      transition: none !important;
+      transform: none !important;
     }
   }
 
-  /* Standard Desktop (1024px – 1199px): preserve editorial composition cleanly above the fold */
+  /* ==========================================================================
+     ALLOWLISTED DANDY ROSE APPEARANCE, SPACING, TYPOGRAPHY & RATIO TOKENS
+     ========================================================================== */
+  .dandy-hero[data-hero-gap="compact"] { --dandy-hero-gap-val: clamp(14px, 2vw, 28px); }
+  .dandy-hero[data-hero-gap="spacious"] { --dandy-hero-gap-val: clamp(32px, 5vw, 76px); }
+
+  .dandy-hero[data-hero-padding="compact"] { padding-block: clamp(18px, 2.5vw, 34px); }
+  .dandy-hero[data-hero-padding="spacious"] { padding-block: clamp(48px, 6.5vw, 96px); }
+
+  .dandy-hero[data-hero-radius="none"] { --dandy-hero-radius-val: 0px; }
+  .dandy-hero[data-hero-radius="sm"] { --dandy-hero-radius-val: var(--dandy-radius-sm, 6px); }
+  .dandy-hero[data-hero-radius="md"] { --dandy-hero-radius-val: var(--dandy-radius-md, 12px); }
+  .dandy-hero[data-hero-radius="lg"] { --dandy-hero-radius-val: var(--dandy-radius-lg, 18px); }
+
+  .dandy-hero[data-hero-shadow="none"] { --dandy-hero-shadow-val: none; }
+  .dandy-hero[data-hero-shadow="subtle"] { --dandy-hero-shadow-val: 0 8px 24px rgba(45, 19, 30, 0.08); }
+  .dandy-hero[data-hero-shadow="elevated"] { --dandy-hero-shadow-val: 0 18px 44px rgba(45, 19, 30, 0.14); }
+  .dandy-hero[data-hero-shadow="framed"] { --dandy-hero-shadow-val: 0 0 0 6px #ffffff, 0 0 0 7px #e9b8c7, 0 14px 30px rgba(45, 19, 30, 0.09); }
+
+  .dandy-hero[data-hero-bg="pure-white"] { background-color: #FFFFFF; }
+  .dandy-hero[data-hero-bg="soft-blush"] { background-color: #FBF1F4; }
+  .dandy-hero[data-hero-bg="neutral-sand"] { background-color: #F7F3EE; }
+  .dandy-hero[data-hero-bg="deep-rose"] { background-color: #4A182D; }
+
+  .dandy-hero[data-hero-gradient="soft-rose"] {
+    background-image: linear-gradient(135deg, #FFF9FB 0%, #F7E5EC 100%);
+  }
+  .dandy-hero[data-hero-gradient="warm-linen"] {
+    background-image: linear-gradient(135deg, #FCFAF7 0%, #F1E8E2 100%);
+  }
+  .dandy-hero[data-hero-gradient="dark-plum"] {
+    background-image: linear-gradient(135deg, #3A1323 0%, #6B2340 100%);
+  }
+
+  .dandy-hero[data-hero-text-color="ink"] .dandy-hero-title { color: #241219; }
+  .dandy-hero[data-hero-text-color="ink"] .dandy-hero-subtitle { color: #4E3440; }
+  .dandy-hero[data-hero-text-color="rose"] .dandy-hero-title { color: #7F1D42; }
+  .dandy-hero[data-hero-text-color="rose"] .dandy-hero-kicker { color: #9D1B4D; }
+  .dandy-hero[data-hero-text-color="light"] .dandy-hero-title { color: #FFFFFF; }
+  .dandy-hero[data-hero-text-color="light"] .dandy-hero-subtitle { color: rgba(255, 249, 251, 0.92); }
+  .dandy-hero[data-hero-text-color="light"] .dandy-hero-kicker { color: #F7D8E2; }
+  .dandy-hero[data-hero-text-color="light"] .dandy-hero-fact dt { color: rgba(247, 216, 226, 0.85); }
+  .dandy-hero[data-hero-text-color="light"] .dandy-hero-fact dd { color: #FFFFFF; }
+  .dandy-hero[data-hero-bg="deep-rose"]:not([data-hero-text-color="ink"]) .dandy-hero-title,
+  .dandy-hero[data-hero-gradient="dark-plum"]:not([data-hero-text-color="ink"]) .dandy-hero-title { color: #FFFFFF; }
+  .dandy-hero[data-hero-bg="deep-rose"]:not([data-hero-text-color="ink"]) .dandy-hero-subtitle,
+  .dandy-hero[data-hero-gradient="dark-plum"]:not([data-hero-text-color="ink"]) .dandy-hero-subtitle { color: rgba(255, 249, 251, 0.9); }
+  .dandy-hero[data-hero-bg="deep-rose"]:not([data-hero-text-color="ink"]) .dandy-hero-kicker,
+  .dandy-hero[data-hero-gradient="dark-plum"]:not([data-hero-text-color="ink"]) .dandy-hero-kicker { color: #F7D8E2; }
+
+  .dandy-hero[data-hero-heading-size="sm"] .dandy-hero-title { font-size: clamp(1.65rem, 2.5vw, 2.35rem); }
+  .dandy-hero[data-hero-heading-size="lg"] .dandy-hero-title { font-size: clamp(2.15rem, 4.1vw, 3.8rem); }
+  .dandy-hero[data-hero-heading-size="xl"] .dandy-hero-title { font-size: clamp(2.35rem, 4.8vw, 4.35rem); }
+
+  .dandy-hero[data-hero-subtitle-size="sm"] .dandy-hero-subtitle { font-size: 0.92rem; }
+  .dandy-hero[data-hero-subtitle-size="lg"] .dandy-hero-subtitle { font-size: clamp(1.06rem, 1.4vw, 1.24rem); }
+
+  .dandy-hero[data-hero-heading-weight="600"] .dandy-hero-title { font-weight: 600; }
+  .dandy-hero[data-hero-heading-weight="800"] .dandy-hero-title { font-weight: 800; }
+
+  .dandy-hero[data-hero-text-align="center"] .dandy-hero-copy { align-items: center; text-align: center; }
+  .dandy-hero[data-hero-text-align="center"] .dandy-hero-actions { justify-content: center; }
+  .dandy-hero[data-hero-text-align="end"] .dandy-hero-copy { align-items: flex-end; text-align: end; }
+  .dandy-hero[data-hero-text-align="end"] .dandy-hero-actions { justify-content: flex-end; }
+
+  .dandy-hero[data-hero-vpos="top"] .dandy-hero-copy { align-self: start; }
+  .dandy-hero[data-hero-vpos="center"] .dandy-hero-copy { align-self: center; }
+  .dandy-hero[data-hero-vpos="bottom"] .dandy-hero-copy { align-self: end; }
+
+  @media (min-width: 900px) {
+    .dandy-hero[data-hero-ratio="visual-heavy"]:not([data-hero-template="full-bleed"]):not([data-hero-template="centered-spotlight"]):not([data-hero-template="stacked-showcase"]):not([data-hero-template="floating-card"]):not([data-hero-template="cinematic-bottom-caption"]) .dandy-hero-grid {
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.38fr);
+    }
+    .dandy-hero[data-hero-ratio="copy-heavy"]:not([data-hero-template="full-bleed"]):not([data-hero-template="centered-spotlight"]):not([data-hero-template="stacked-showcase"]):not([data-hero-template="floating-card"]):not([data-hero-template="cinematic-bottom-caption"]) .dandy-hero-grid {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    }
+    .dandy-hero[data-hero-dir="reverse"]:not([data-hero-template="full-bleed"]):not([data-hero-template="centered-spotlight"]):not([data-hero-template="stacked-showcase"]):not([data-hero-template="floating-card"]):not([data-hero-template="cinematic-bottom-caption"]) .dandy-hero-grid {
+      grid-template-areas:
+        "visual copy"
+        "visual facts";
+    }
+  }
+
+  /* Standard Desktop (1024px – 1199px) */
   @media (min-width: 1024px) and (max-width: 1199px) {
-    .dandy-hero {
-      padding-block: clamp(24px, 3.2vw, 40px);
-    }
-
-    .dandy-hero-grid {
-      row-gap: 14px;
-    }
-
-    .dandy-hero-title {
-      font-size: clamp(1.8rem, 3.1vw, 2.55rem);
-    }
-
-    .dandy-hero-copy {
-      gap: 14px;
-    }
+    .dandy-hero { padding-block: clamp(24px, 3.2vw, 40px); }
+    .dandy-hero-grid { row-gap: 14px; }
+    .dandy-hero-title { font-size: clamp(1.8rem, 3.1vw, 2.55rem); }
+    .dandy-hero-copy { gap: 14px; }
   }
 
-  /* Wide / Landscape Tablet (900px – 1023px): balanced split + full-width bottom facts */
+  /* Wide / Landscape Tablet (900px – 1023px) */
   @media (min-width: 900px) and (max-width: 1023px) {
-    .dandy-hero {
-      padding-block: 32px 40px;
-    }
-
+    .dandy-hero { padding-block: 32px 40px; }
     .dandy-hero-grid {
       grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-      grid-template-areas:
-        "copy visual"
-        "facts facts";
+      grid-template-areas: "copy visual" "facts facts";
       column-gap: 32px;
       row-gap: 24px;
       align-items: center;
     }
-
-    .dandy-hero-copy {
-      align-self: center;
-      gap: 14px;
-    }
-
-    .dandy-hero-kicker {
-      font-size: 0.75rem;
-    }
-
-    .dandy-hero-title {
-      font-size: clamp(1.78rem, 2.8vw, 2.15rem);
-      line-height: 1.24;
-      max-width: 19ch;
-    }
-
-    html[lang="en"] .dandy-hero-title {
-      line-height: 1.14;
-    }
-
-    .dandy-hero-subtitle {
-      font-size: 0.95rem;
-      line-height: 1.66;
-      max-width: 52ch;
-    }
-
-    html[lang="en"] .dandy-hero-subtitle {
-      line-height: 1.56;
-    }
-
-    .dandy-hero-actions {
-      gap: 10px;
-      padding-top: 4px;
-    }
-
-    .dandy-hero-actions .dandy-btn {
-      padding-inline: 18px;
-      font-size: 0.875rem;
-    }
-
-    .dandy-hero-facts {
-      margin-top: 0;
-      padding-top: 18px;
-      gap: 24px;
-    }
-
-    .dandy-hero-fact dd {
-      font-size: 0.875rem;
-      line-height: 1.45;
-    }
+    .dandy-hero-copy { align-self: center; gap: 14px; }
+    .dandy-hero-kicker { font-size: 0.75rem; }
+    .dandy-hero-title { font-size: clamp(1.78rem, 2.8vw, 2.15rem); line-height: 1.24; max-width: 19ch; }
+    html[lang="en"] .dandy-hero-title { line-height: 1.14; }
+    .dandy-hero-subtitle { font-size: 0.95rem; line-height: 1.66; max-width: 52ch; }
+    html[lang="en"] .dandy-hero-subtitle { line-height: 1.56; }
+    .dandy-hero-actions { gap: 10px; padding-top: 4px; }
+    .dandy-hero-actions .dandy-btn { padding-inline: 18px; font-size: 0.875rem; }
+    .dandy-hero-facts { margin-top: 0; padding-top: 18px; gap: 24px; }
+    .dandy-hero-fact dd { font-size: 0.875rem; line-height: 1.45; }
   }
 
-  /* Portrait Tablet (768px – 899px): spacious image-first editorial composition */
+  /* Portrait Tablet (768px – 899px) */
   @media (min-width: 768px) and (max-width: 899px) {
-    .dandy-hero {
-      padding-block: 20px 32px;
-    }
-
+    .dandy-hero { padding-block: 20px 32px; }
     .dandy-hero-grid {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        "visual"
-        "copy"
-        "facts";
+      grid-template-areas: "visual" "copy" "facts";
       gap: 20px;
       align-items: start;
     }
-
     .dandy-hero-carousel {
-      border-radius: var(--dandy-radius-md);
+      border-radius: var(--dandy-hero-radius-val);
       overflow: hidden;
       border: 1px solid var(--dandy-border-subtle);
       background-color: var(--dandy-bg-editorial);
     }
-
-    .dandy-hero-slides {
-      aspect-ratio: 16 / 9;
-      border: none;
-      border-radius: 0;
-      background-color: var(--dandy-bg-editorial);
-    }
-
+    .dandy-hero-slides { aspect-ratio: 16 / 9; border: none; border-radius: 0; }
     .dandy-hero-controls {
-      margin-top: 0;
-      padding: 3px 12px;
-      min-height: 38px;
+      margin-top: 0; padding: 3px 12px; min-height: 38px;
       justify-content: space-between;
       border-top: 1px solid var(--dandy-border-subtle);
       background-color: var(--dandy-bg-page);
     }
-
-    .dandy-hero-nav-btn {
-      position: relative;
-      width: 36px;
-      height: 32px;
-      border-color: transparent;
-      background-color: transparent;
-    }
-
-    .dandy-hero-nav-btn::after {
-      content: "";
-      position: absolute;
-      inset: -6px -4px;
-    }
-
-    .dandy-hero-nav-btn:hover {
-      background-color: var(--dandy-bg-stage);
-      border-color: var(--dandy-border-subtle);
-    }
-
-    .dandy-hero-copy {
-      align-self: stretch;
-      gap: 13px;
-    }
-
-    .dandy-hero-kicker {
-      font-size: 0.75rem;
-      line-height: 1.5;
-    }
-
-    .dandy-hero-title {
-      font-size: clamp(1.95rem, 3.8vw, 2.4rem);
-      line-height: 1.24;
-      max-width: 24ch;
-    }
-
-    html[lang="en"] .dandy-hero-title {
-      line-height: 1.14;
-      max-width: 26ch;
-    }
-
-    .dandy-hero-subtitle {
-      font-size: 0.98rem;
-      line-height: 1.66;
-      max-width: 60ch;
-    }
-
-    html[lang="en"] .dandy-hero-subtitle {
-      line-height: 1.56;
-    }
-
-    .dandy-hero-actions {
-      gap: 12px;
-      padding-top: 4px;
-    }
-
-    .dandy-hero-facts {
-      margin-top: 2px;
-      padding-top: 18px;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px;
-    }
+    .dandy-hero-nav-btn { position: relative; width: 36px; height: 32px; border-color: transparent; background-color: transparent; }
+    .dandy-hero-copy { align-self: stretch; gap: 13px; }
+    .dandy-hero-title { font-size: clamp(1.95rem, 3.8vw, 2.4rem); max-width: 24ch; }
+    .dandy-hero-facts { margin-top: 2px; padding-top: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   }
 
-  /* Mobile Editorial Composition (< 768px): spacious image-first layout, integrated controls & separated highlights */
+  /* Mobile (< 768px) */
   @media (max-width: 767px) {
-    .dandy-hero {
-      padding-block: 14px 26px;
-    }
-
+    .dandy-hero { padding-block: 14px 26px; }
     .dandy-hero-grid {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        "visual"
-        "copy"
-        "facts";
+      grid-template-areas: "visual" "copy" "facts";
       gap: 16px;
       align-items: start;
     }
-
     .dandy-hero-carousel {
-      border-radius: var(--dandy-radius-md);
+      border-radius: var(--dandy-hero-radius-val);
       overflow: hidden;
       border: 1px solid var(--dandy-border-subtle);
       background-color: var(--dandy-bg-editorial);
     }
-
-    .dandy-hero-slides {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      height: auto;
-      border: none;
-      border-radius: 0;
-      background-color: var(--dandy-bg-editorial);
+    .dandy-hero-slides { width: 100%; aspect-ratio: 16 / 9; height: auto; border: none; border-radius: 0; }
+    .dandy-hero-frame img {
+      object-position: var(--slide-focal-m, var(--dandy-hero-focal-m, var(--dandy-hero-focal, 50% 50%)));
     }
-
     .dandy-hero-controls {
-      margin-top: 0;
-      padding: 2px 8px;
-      min-height: 36px;
-      justify-content: space-between;
-      gap: 8px;
+      margin-top: 0; padding: 2px 8px; min-height: 36px;
+      justify-content: space-between; gap: 8px;
       border-top: 1px solid var(--dandy-border-subtle);
       background-color: var(--dandy-bg-page);
     }
+    .dandy-hero-nav-btn { position: relative; width: 34px; height: 32px; border-color: transparent; background-color: transparent; }
+    .dandy-hero-dots { gap: 8px; }
+    .dandy-hero-dot { width: 7px; height: 7px; }
+    .dandy-hero-dot.is-active { width: 20px; }
+    .dandy-hero-copy { align-self: stretch; gap: 11px; }
+    .dandy-hero-title { font-size: clamp(1.62rem, 6.6vw, 2.05rem); max-width: 100%; }
+    html[lang="en"] .dandy-hero-title { font-size: clamp(1.54rem, 6vw, 1.95rem); line-height: 1.14; }
+    .dandy-hero-subtitle { font-size: clamp(0.9rem, 2.4vw, 0.96rem); line-height: 1.58; }
+    .dandy-hero-actions { width: 100%; padding-top: 4px; gap: 10px; }
+    .dandy-hero-cta { flex: 1 1 195px; justify-content: center; min-height: 46px; padding-inline: 20px; font-size: 0.9rem; }
+    .dandy-hero-secondary-cta { flex: 1 1 165px; justify-content: center; min-height: 44px; padding-inline: 18px; font-size: 0.875rem; }
+    .dandy-hero-facts { margin: 2px 0 0; padding-top: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .dandy-hero-fact dt { font-size: 0.72rem; }
+    .dandy-hero-fact dd { font-size: 0.82rem; line-height: 1.42; }
+  }
 
-    .dandy-hero-nav-btn {
-      position: relative;
-      width: 34px;
-      height: 32px;
-      border-color: transparent;
-      background-color: transparent;
-    }
-
-    .dandy-hero-nav-btn::after {
-      content: "";
-      position: absolute;
-      inset: -6px -5px;
-    }
-
-    .dandy-hero-nav-btn:hover {
-      background-color: var(--dandy-bg-stage);
-      border-color: var(--dandy-border-subtle);
-    }
-
-    .dandy-hero-dots {
-      gap: 8px;
-    }
-
-    .dandy-hero-dot {
-      width: 7px;
-      height: 7px;
-    }
-
-    .dandy-hero-dot.is-active {
-      width: 20px;
-    }
-
-    .dandy-hero-copy {
-      align-self: stretch;
-      gap: 11px;
-    }
-
-    .dandy-hero-kicker {
-      font-size: 0.75rem;
-      line-height: 1.48;
-      color: var(--dandy-botanical-deep);
-    }
-
-    .dandy-hero-title {
-      font-size: clamp(1.62rem, 6.6vw, 2.05rem);
-      line-height: 1.24;
-      max-width: 100%;
-    }
-
-    html[lang="en"] .dandy-hero-title {
-      font-size: clamp(1.54rem, 6vw, 1.95rem);
-      line-height: 1.14;
-    }
-
-    .dandy-hero-subtitle {
-      font-size: clamp(0.9rem, 2.4vw, 0.96rem);
-      line-height: 1.58;
-      max-width: 54ch;
-    }
-
-    html[lang="en"] .dandy-hero-subtitle {
-      line-height: 1.5;
-    }
-
-    .dandy-hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: stretch;
-      gap: 10px;
-      width: 100%;
-      padding-top: 4px;
-    }
-
-    .dandy-hero-cta {
-      flex: 1 1 195px;
-      justify-content: center;
-      min-height: 46px;
-      padding-inline: 20px;
-      font-size: 0.9rem;
-    }
-
-    .dandy-hero-secondary-cta {
-      flex: 1 1 165px;
-      justify-content: center;
-      min-height: 44px;
-      padding-inline: 18px;
-      font-size: 0.875rem;
-    }
-
-    .dandy-hero-facts {
-      margin: 2px 0 0;
-      padding-top: 14px;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-
+  @media (max-width: 639px) {
+    .dandy-hero-facts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .dandy-hero-fact {
-      gap: 3px;
+      flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 2px 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dandy-border-subtle);
     }
+    .dandy-hero-fact:last-child { padding-bottom: 0; border-bottom: none; }
+    .dandy-hero-fact dd { font-size: 0.84rem; text-align: end; }
+  }
 
-    .dandy-hero-fact dt {
-      font-size: 0.72rem;
+  /* ==========================================================================
+     12 DISTINCT HERO TEMPLATES (RTL/LTR-SAFE)
+     Single hero snow accumulation surface lives strictly on .dandy-hero-carousel.
+     ========================================================================== */
+
+  /* 2. full-bleed */
+  .dandy-hero[data-hero-template="full-bleed"] {
+    position: relative; padding-block: 0; background-color: #2B121D;
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-grid {
+    position: relative; max-width: none; width: 100%; padding-inline: 0;
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage";
+    min-height: clamp(500px, 68vh, 720px); align-items: stretch;
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-visual {
+    grid-area: stage; position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-carousel {
+    height: 100%; border: none; border-radius: 0; background-color: #2B121D;
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-slides {
+    z-index: 0; height: 100%; aspect-ratio: auto; border: none; border-radius: 0; background-color: #2B121D;
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-slides::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(180deg,
+      rgba(34, 15, 24, calc(var(--dandy-hero-overlay, 0.62) * 0.45)) 0%,
+      rgba(34, 15, 24, calc(var(--dandy-hero-overlay, 0.62) * 0.72)) 52%,
+      rgba(34, 15, 24, calc(var(--dandy-hero-overlay, 0.62) * 1.18)) 100%);
+  }
+  .dandy-hero[data-hero-template="full-bleed"][data-hero-overlay-pos="top"] .dandy-hero-slides::after {
+    background: linear-gradient(0deg, rgba(34, 15, 24, 0.25) 0%, rgba(34, 15, 24, var(--dandy-hero-overlay, 0.62)) 100%);
+  }
+  .dandy-hero[data-hero-template="full-bleed"][data-hero-overlay-pos="center"] .dandy-hero-slides::after {
+    background: rgba(34, 15, 24, calc(var(--dandy-hero-overlay, 0.62) * 0.85));
+  }
+  .dandy-hero[data-hero-template="full-bleed"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img { object-fit: cover; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-copy {
+    grid-area: stage; position: relative; z-index: 3; width: 100%;
+    max-width: var(--dandy-hero-content-max-w, 640px);
+    padding-block: clamp(48px, 6vw, 88px) clamp(96px, 9vw, 128px);
+    padding-inline: clamp(20px, 5vw, 72px);
+    align-self: end; justify-self: start;
+  }
+  .dandy-hero[data-hero-template="full-bleed"][data-hero-vpos="top"] .dandy-hero-copy { align-self: start; padding-block-end: 48px; }
+  .dandy-hero[data-hero-template="full-bleed"][data-hero-vpos="center"] .dandy-hero-copy { align-self: center; padding-block: 64px 96px; }
+  .dandy-hero[data-hero-template="full-bleed"][data-hero-copy-pos="center"] .dandy-hero-copy { justify-self: center; }
+  .dandy-hero[data-hero-template="full-bleed"][data-hero-copy-pos="end"] .dandy-hero-copy { justify-self: end; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-kicker { color: #F7D8E2; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-title { color: #FFFFFF; text-shadow: 0 2px 14px rgba(24, 9, 16, 0.35); max-width: 19ch; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-subtitle { color: rgba(255, 249, 251, 0.92); }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-secondary-cta[data-cta-variant="outline"] {
+    color: #FFFFFF; border-color: rgba(255, 255, 255, 0.65); background-color: rgba(255, 255, 255, 0.08); backdrop-filter: blur(6px);
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-secondary-cta[data-cta-variant="outline"]:hover { background-color: rgba(255, 255, 255, 0.2); border-color: #FFFFFF; color: #FFFFFF; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-facts {
+    grid-area: stage; position: relative; z-index: 3; align-self: end; width: 100%; margin: 0;
+    padding: 14px clamp(20px, 5vw, 72px); border-top: 1px solid rgba(255, 255, 255, 0.18);
+    background: linear-gradient(180deg, rgba(28, 12, 20, 0.28), rgba(28, 12, 20, 0.62)); backdrop-filter: blur(8px);
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-fact dt { color: rgba(247, 216, 226, 0.85); }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-fact dd { color: #FFFFFF; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-controls {
+    position: absolute; z-index: 4; inset-block-end: 82px; inset-inline-end: clamp(16px, 4vw, 48px);
+    margin: 0; padding: 5px 10px; min-height: 36px; border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: var(--dandy-radius-pill); background-color: rgba(28, 12, 20, 0.56); backdrop-filter: blur(8px);
+  }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-nav-btn { width: 28px; height: 28px; border-color: transparent; background: transparent; color: #FFFFFF; }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-dot { background-color: rgba(255, 255, 255, 0.45); }
+  .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-dot.is-active { background-color: #FFFFFF; }
+
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-grid { min-height: clamp(500px, 84vh, 640px); }
+    .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-copy { max-width: 100%; padding-block: 44px 128px; padding-inline: 18px; justify-self: stretch; }
+    .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-controls { inset-block-end: auto; inset-block-start: 14px; inset-inline-end: 14px; }
+    .dandy-hero[data-hero-template="full-bleed"][data-hero-vpos="top"] .dandy-hero-controls { inset-block-start: auto; inset-block-end: 96px; }
+    .dandy-hero[data-hero-template="full-bleed"][data-hero-vpos="top"] .dandy-hero-copy { padding-block-start: 28px; }
+    .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-facts { padding: 12px 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-fact { flex-direction: column; border-bottom: none; padding-bottom: 0; }
+    .dandy-hero[data-hero-template="full-bleed"] .dandy-hero-fact dd { font-size: 0.75rem; text-align: start; }
+  }
+
+  /* 3. centered-spotlight */
+  .dandy-hero[data-hero-template="centered-spotlight"][data-hero-bg="editorial"][data-hero-gradient="none"],
+  .dandy-hero[data-hero-template="centered-spotlight"]:not([data-hero-bg]) {
+    background-image: linear-gradient(180deg, var(--dandy-bg-editorial) 0%, #FFFFFF 100%);
+  }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy" "visual" "facts";
+    row-gap: clamp(24px, 3vw, 38px); justify-items: center;
+  }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-copy {
+    align-items: center; text-align: center; max-width: var(--dandy-hero-content-max-w, 820px); margin-inline: auto;
+  }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-title { max-width: 22ch; }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-actions { justify-content: center; }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-visual { max-width: 1120px; margin-inline: auto; }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-slides { aspect-ratio: 21 / 10; }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-facts { max-width: 960px; margin-inline: auto; text-align: center; }
+  .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-fact { align-items: center; }
+
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-slides { aspect-ratio: 16 / 9; }
+    .dandy-hero[data-hero-template="centered-spotlight"] .dandy-hero-fact { align-items: baseline; }
+  }
+
+  /* 4. reverse-editorial */
+  @media (min-width: 900px) {
+    .dandy-hero[data-hero-template="reverse-editorial"]:not([data-hero-dir="reverse"]) .dandy-hero-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      grid-template-areas: "visual copy" "visual facts";
     }
-
-    .dandy-hero-fact dd {
-      font-size: 0.82rem;
-      line-height: 1.42;
+    .dandy-hero[data-hero-template="reverse-editorial"][data-hero-dir="reverse"] .dandy-hero-grid {
+      grid-template-areas: "copy visual" "facts visual";
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1023px) {
+    .dandy-hero[data-hero-template="reverse-editorial"] .dandy-hero-grid {
+      grid-template-areas: "visual copy" "facts facts";
     }
   }
 
-  /* Standard & Narrow Mobile (< 640px): clean horizontal highlight rows instead of cramped 3 columns */
-  @media (max-width: 639px) {
-    .dandy-hero-facts {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
+  /* 5. asymmetric-magazine */
+  @media (min-width: 1024px) {
+    .dandy-hero[data-hero-template="asymmetric-magazine"] .dandy-hero-grid {
+      grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.52fr);
+      grid-template-areas: "copy visual" "facts visual";
+      column-gap: var(--dandy-hero-gap-val);
     }
+    .dandy-hero[data-hero-template="asymmetric-magazine"] .dandy-hero-title { max-width: 14ch; }
+    .dandy-hero[data-hero-template="asymmetric-magazine"] .dandy-hero-slides { aspect-ratio: 16 / 10; }
+    .dandy-hero[data-hero-template="asymmetric-magazine"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img { object-fit: cover; }
+  }
 
-    .dandy-hero-fact {
+  /* 6. floating-card */
+  .dandy-hero[data-hero-template="floating-card"] { background-color: var(--dandy-bg-page); }
+  .dandy-hero[data-hero-template="floating-card"] .dandy-hero-grid {
+    position: relative; grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "visual" "facts"; row-gap: 20px;
+  }
+  .dandy-hero[data-hero-template="floating-card"] .dandy-hero-slides { aspect-ratio: 21 / 10; }
+  .dandy-hero[data-hero-template="floating-card"] .dandy-hero-slides::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(26, 12, 18, 0) 35%, rgba(26, 12, 18, calc(var(--dandy-hero-overlay, 0.62) * 0.48)) 100%);
+  }
+  .dandy-hero[data-hero-template="floating-card"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img { object-fit: cover; }
+  .dandy-hero[data-hero-template="floating-card"] .dandy-hero-copy {
+    grid-area: visual; position: relative; z-index: 3; align-self: end; justify-self: start;
+    width: min(100%, var(--dandy-hero-content-max-w, 490px));
+    margin: clamp(16px, 3vw, 36px) clamp(16px, 3vw, 36px) clamp(56px, 5vw, 68px);
+    padding: clamp(22px, 3vw, 34px); background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px); border: 1px solid rgba(233, 184, 199, 0.72);
+    border-radius: var(--dandy-radius-lg); box-shadow: 0 18px 40px rgba(34, 16, 24, 0.12); gap: 13px;
+  }
+  .dandy-hero[data-hero-template="floating-card"][data-hero-copy-pos="center"] .dandy-hero-copy { justify-self: center; }
+  .dandy-hero[data-hero-template="floating-card"][data-hero-copy-pos="end"] .dandy-hero-copy { justify-self: end; }
+  .dandy-hero[data-hero-template="floating-card"][data-hero-vpos="top"] .dandy-hero-copy { align-self: start; }
+  .dandy-hero[data-hero-template="floating-card"][data-hero-vpos="center"] .dandy-hero-copy { align-self: center; }
+  .dandy-hero[data-hero-template="floating-card"] .dandy-hero-title { font-size: clamp(1.55rem, 2.5vw, 2.35rem); max-width: 18ch; }
+  @media (min-width: 900px) and (max-width: 1120px) {
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-slides { aspect-ratio: 16 / 9; }
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-copy {
+      margin: 20px 24px 62px;
+      padding: 20px 24px;
+    }
+  }
+  @media (max-width: 899px) {
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-grid { grid-template-areas: "visual" "copy" "facts"; row-gap: 0; }
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-slides { aspect-ratio: 16 / 9; }
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-controls { margin-top: 10px; }
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-copy {
+      grid-area: copy; width: auto; margin: 14px 12px 18px; padding: 20px; justify-self: stretch;
+    }
+    .dandy-hero[data-hero-template="floating-card"] .dandy-hero-facts { margin-top: 8px; padding-top: 16px; }
+  }
+
+  /* 7. stacked-showcase */
+  .dandy-hero[data-hero-template="stacked-showcase"] .dandy-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "visual" "copy" "facts";
+    row-gap: clamp(20px, 2.8vw, 32px);
+  }
+  .dandy-hero[data-hero-template="stacked-showcase"] .dandy-hero-visual { max-width: 1240px; margin-inline: auto; }
+  .dandy-hero[data-hero-template="stacked-showcase"] .dandy-hero-slides { aspect-ratio: 16 / 8; }
+  .dandy-hero[data-hero-template="stacked-showcase"] .dandy-hero-copy {
+    width: 100%; max-width: var(--dandy-hero-content-max-w, 1240px); margin-inline: auto;
+  }
+  @media (min-width: 1024px) {
+    .dandy-hero[data-hero-template="stacked-showcase"]:not([data-hero-text-align="center"]):not([data-hero-text-align="end"]) .dandy-hero-copy {
+      display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      grid-template-areas: "badge subtitle" "kicker subtitle" "title subtitle" "title actions";
+      column-gap: clamp(28px, 4vw, 64px); row-gap: 10px; align-items: end;
+    }
+    .dandy-hero[data-hero-template="stacked-showcase"]:not([data-hero-text-align="center"]):not([data-hero-text-align="end"]) .dandy-hero-badge { grid-area: badge; justify-self: start; }
+    .dandy-hero[data-hero-template="stacked-showcase"]:not([data-hero-text-align="center"]):not([data-hero-text-align="end"]) .dandy-hero-kicker { grid-area: kicker; }
+    .dandy-hero[data-hero-template="stacked-showcase"]:not([data-hero-text-align="center"]):not([data-hero-text-align="end"]) .dandy-hero-title { grid-area: title; }
+    .dandy-hero[data-hero-template="stacked-showcase"]:not([data-hero-text-align="center"]):not([data-hero-text-align="end"]) .dandy-hero-subtitle { grid-area: subtitle; align-self: start; }
+    .dandy-hero[data-hero-template="stacked-showcase"]:not([data-hero-text-align="center"]):not([data-hero-text-align="end"]) .dandy-hero-actions { grid-area: actions; align-self: end; }
+  }
+
+  /* 8. cinematic-bottom-caption — Image primary, copy & CTAs anchored at bottom over dark gradient */
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] {
+    padding-block: 0; background-color: #1F0D15;
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-grid {
+    position: relative; max-width: none; width: 100%; padding-inline: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage" "facts";
+    row-gap: 0;
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-visual {
+    grid-area: stage; position: relative; min-height: clamp(460px, 64vh, 660px);
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-carousel {
+    height: 100%; min-height: clamp(460px, 64vh, 660px); border: none; border-radius: 0; background: #1F0D15;
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-slides {
+    z-index: 0; position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border: none; border-radius: 0;
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-slides::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(180deg,
+      rgba(22, 9, 15, 0.08) 0%,
+      rgba(22, 9, 15, calc(var(--dandy-hero-overlay, 0.62) * 0.4)) 46%,
+      rgba(22, 9, 15, calc(var(--dandy-hero-overlay, 0.62) * 1.32)) 100%);
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img { object-fit: cover; }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-copy {
+    grid-area: stage; position: relative; z-index: 3; align-self: end; justify-self: start;
+    width: 100%; max-width: var(--dandy-hero-content-max-w, 720px);
+    padding: clamp(68px, 7vw, 96px) clamp(20px, 5vw, 72px) clamp(40px, 5vw, 68px);
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"][data-hero-copy-pos="center"] .dandy-hero-copy { justify-self: center; }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"][data-hero-copy-pos="end"] .dandy-hero-copy { justify-self: end; }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-title { color: #FFFFFF; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.35); }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-subtitle { color: rgba(255, 249, 251, 0.9); }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-kicker { color: #F7D8E2; }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-secondary-cta[data-cta-variant="outline"] {
+    color: #FFFFFF; border-color: rgba(255, 255, 255, 0.65); background: rgba(255, 255, 255, 0.1);
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-controls {
+    position: absolute; z-index: 4; inset-block-start: 20px; inset-inline-end: clamp(16px, 4vw, 48px);
+    margin: 0; padding: 5px 10px; border-radius: var(--dandy-radius-pill);
+    background: rgba(22, 9, 15, 0.56); border: 1px solid rgba(255, 255, 255, 0.25); backdrop-filter: blur(8px);
+  }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-nav-btn { width: 28px; height: 28px; background: transparent; border-color: transparent; color: #FFFFFF; }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-dot { background: rgba(255, 255, 255, 0.45); }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-dot.is-active { background: #FFFFFF; }
+  .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-facts {
+    grid-area: facts; margin: 0; padding: 18px clamp(20px, 5vw, 72px);
+    background: #FFFFFF; border-top: 1px solid var(--dandy-border-subtle);
+  }
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-visual,
+    .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-carousel { min-height: 420px; }
+    .dandy-hero[data-hero-template="cinematic-bottom-caption"] .dandy-hero-copy { padding: 72px 18px 28px; }
+  }
+
+  /* 9. product-stage — Calm dedicated display stage friendly for object-fit: contain */
+  .dandy-hero[data-hero-template="product-stage"] .dandy-hero-slides {
+    aspect-ratio: 4 / 3;
+    background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #FBF0F4 68%, #F2DCE4 100%);
+    border: 1px solid rgba(229, 190, 204, 0.8);
+    padding: clamp(14px, 2.5vw, 28px);
+    box-sizing: border-box;
+  }
+  .dandy-hero[data-hero-template="product-stage"] .dandy-hero-frame img {
+    object-fit: contain;
+  }
+  .dandy-hero[data-hero-template="product-stage"][data-hero-object-fit="cover"] .dandy-hero-slides {
+    padding: 0;
+  }
+  .dandy-hero[data-hero-template="product-stage"][data-hero-object-fit="cover"] .dandy-hero-frame img {
+    object-fit: cover;
+  }
+
+  /* 10. editorial-collage — Main image + 1-2 optional secondary images */
+  .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-carousel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"][data-has-collage="true"] .dandy-hero-carousel {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    align-items: stretch;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-slides {
+    aspect-ratio: 4 / 3;
+    height: 100%;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img {
+    object-fit: cover;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-collage-extras:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-collage-item {
+    margin: 0;
+    border-radius: var(--dandy-hero-radius-val);
+    overflow: hidden;
+    border: 1px solid var(--dandy-border-subtle);
+    background-color: var(--dandy-bg-stage);
+    min-height: 120px;
+    max-height: 320px;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-collage-item img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+  }
+  .dandy-hero[data-hero-template="editorial-collage"][data-has-collage="true"] .dandy-hero-controls {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+  }
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-template="editorial-collage"][data-has-collage="true"] .dandy-hero-carousel {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-collage-extras:not([hidden]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 0 8px 8px;
+    }
+    .dandy-hero[data-hero-template="editorial-collage"][data-collage-count="1"] .dandy-hero-collage-extras:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dandy-hero[data-hero-template="editorial-collage"] .dandy-hero-collage-item {
+      aspect-ratio: 4 / 3;
+      min-height: 0;
+      max-height: 260px;
+    }
+  }
+
+  /* 11. typography-first — Dominant headline, generous whitespace, refined side/bottom image */
+  .dandy-hero[data-hero-template="typography-first"] {
+    padding-block: clamp(44px, 6vw, 88px);
+    background-color: #FFFFFF;
+  }
+  .dandy-hero[data-hero-template="typography-first"] .dandy-hero-grid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.75fr);
+    grid-template-areas: "copy visual" "facts facts";
+    column-gap: clamp(28px, 4.5vw, 72px);
+    row-gap: clamp(28px, 3.5vw, 44px);
+    align-items: center;
+  }
+  .dandy-hero[data-hero-template="typography-first"] .dandy-hero-title {
+    font-size: clamp(2.25rem, 4.5vw, 4.1rem);
+    max-width: 16ch;
+    line-height: 1.16;
+  }
+  .dandy-hero[data-hero-template="typography-first"] .dandy-hero-copy {
+    max-width: var(--dandy-hero-content-max-w, 780px);
+    gap: 20px;
+  }
+  .dandy-hero[data-hero-template="typography-first"] .dandy-hero-slides {
+    aspect-ratio: 4 / 5;
+  }
+  .dandy-hero[data-hero-template="typography-first"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img {
+    object-fit: cover;
+  }
+  @media (max-width: 899px) {
+    .dandy-hero[data-hero-template="typography-first"] .dandy-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "visual" "facts";
+    }
+    .dandy-hero[data-hero-template="typography-first"] .dandy-hero-slides { aspect-ratio: 16 / 10; }
+  }
+
+  /* 12. brand-frame — Balanced neutral framed composition with subtle Dandy Rose border */
+  .dandy-hero[data-hero-template="brand-frame"] {
+    background-color: #FFFFFF;
+  }
+  .dandy-hero[data-hero-template="brand-frame"] .dandy-hero-visual {
+    padding: clamp(12px, 1.8vw, 22px);
+    border: 1px solid #EAD7DE;
+    background-color: #FCFAFB;
+    border-radius: calc(var(--dandy-hero-radius-val) + 6px);
+  }
+  .dandy-hero[data-hero-template="brand-frame"] .dandy-hero-slides {
+    aspect-ratio: 16 / 10;
+    border: 1px solid rgba(157, 27, 77, 0.12);
+    background-color: #FFFFFF;
+  }
+
+  /* ==========================================================================
+     SHARED DEFAULTS FOR PREMIUM LAYERS (Hidden on legacy 12 templates)
+     ========================================================================== */
+  .dandy-botanical-stage,
+  .dandy-bento-shapes,
+  .dandy-hero-info-rail,
+  .dandy-hero-highlights {
+    display: none;
+  }
+  .dandy-hero-info-rail[hidden],
+  .dandy-hero-highlights[hidden] {
+    display: none !important;
+  }
+
+  /* ==========================================================================
+     13. botanical-product-editorial — Botanical Atelier (Art-Directed Product)
+     Layer order: Background -> Organic Shape -> Botanicals -> Product -> Dew/Shadow
+     ========================================================================== */
+  .dandy-hero[data-hero-template="botanical-product-editorial"] {
+    position: relative;
+    background:
+      radial-gradient(circle at 82% 24%, rgba(233, 184, 199, 0.28) 0%, transparent 48%),
+      linear-gradient(160deg, var(--dandy-bg-page) 0%, #FAF0F3 100%);
+    padding-block: clamp(38px, 5vw, 76px);
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"][data-hero-bg="pure-white"] {
+    background: #FFFFFF;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"][data-hero-bg="soft-blush"] {
+    background: linear-gradient(155deg, #FCF8F7 0%, #F7E8ED 100%);
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"][data-hero-bg="neutral-sand"] {
+    background: linear-gradient(155deg, #FCF9F5 0%, #F4ECE4 100%);
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"][data-hero-bg="deep-rose"] {
+    background: linear-gradient(145deg, #3D1626 0%, #582137 100%);
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-grid {
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    grid-template-areas:
+      "copy visual"
+      "facts visual";
+    column-gap: clamp(28px, 4.5vw, 68px);
+    align-items: center;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-copy {
+    gap: 18px;
+    align-self: center;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-kicker {
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dandy-botanical-deep);
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(74, 90, 74, 0.24);
+  }
+  html[lang="ar"] .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-kicker {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-title {
+    font-family: var(--dandy-font-active-display);
+    font-size: clamp(2.15rem, 4.15vw, 3.85rem);
+    font-weight: 700;
+    line-height: 1.18;
+    max-width: 14.5ch;
+    text-wrap: balance;
+  }
+  html[lang="en"] .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-title {
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-carousel {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    padding: clamp(18px, 2.8vw, 36px);
+    isolation: isolate;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-botanical-stage {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .dandy-botanical-backdrop {
+    position: absolute;
+    inset-block: 6%;
+    inset-inline: 8%;
+    margin: auto;
+    width: min(86%, 460px);
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #FCEEF3 0%, #F3D6E0 62%, #E9B8C7 100%);
+    opacity: 0.92;
+  }
+  .dandy-hero[data-bot-shape="organic"] .dandy-botanical-backdrop {
+    border-radius: 58% 42% 46% 54% / 48% 58% 42% 52%;
+    width: min(88%, 480px);
+  }
+  .dandy-hero[data-bot-shape="oval"] .dandy-botanical-backdrop {
+    border-radius: 50%;
+    width: min(74%, 390px);
+    aspect-ratio: 4 / 5;
+  }
+  .dandy-hero[data-bot-color="dusty-rose"] .dandy-botanical-backdrop {
+    background: radial-gradient(circle at 38% 32%, #F6DEE7 0%, #E9B8C7 68%, #DFA4B7 100%);
+  }
+  .dandy-hero[data-bot-color="signature-pink"] .dandy-botanical-backdrop {
+    background: radial-gradient(circle at 38% 32%, #F1C9D6 0%, #D985A0 65%, #C65A7C 100%);
+    opacity: 0.42;
+  }
+  .dandy-hero[data-bot-color="botanical-sage"] .dandy-botanical-backdrop {
+    background: radial-gradient(circle at 38% 32%, #EFF3EF 0%, #D7E1D7 68%, #B9C8B9 100%);
+  }
+  .dandy-botanical-foliage {
+    position: absolute;
+    color: var(--dandy-botanical-deep);
+    pointer-events: none;
+    height: auto;
+  }
+  .dandy-botanical-foliage.is-primary {
+    width: clamp(120px, 18vw, 220px);
+    inset-inline-end: 0;
+    inset-block-start: 0;
+    opacity: 0.72;
+    transform: rotate(6deg);
+  }
+  html[dir="rtl"] .dandy-botanical-foliage.is-primary {
+    transform: scaleX(-1) rotate(6deg);
+  }
+  .dandy-botanical-foliage.is-secondary {
+    width: clamp(92px, 13vw, 160px);
+    inset-inline-start: 2%;
+    inset-block-end: 8%;
+    opacity: 0.56;
+  }
+  html[dir="rtl"] .dandy-botanical-foliage.is-secondary {
+    transform: scaleX(-1);
+  }
+  .dandy-hero[data-bot-density="none"] .dandy-botanical-foliage,
+  .dandy-hero[data-bot-density="none"] .dandy-botanical-dew,
+  .dandy-hero[data-bot-deco="off"] .dandy-botanical-foliage {
+    display: none;
+  }
+  .dandy-hero[data-bot-density="subtle"] .dandy-botanical-foliage.is-secondary {
+    opacity: 0.34;
+  }
+  .dandy-hero[data-bot-density="rich"] .dandy-botanical-foliage.is-primary {
+    opacity: 0.92;
+  }
+  .dandy-hero[data-bot-density="rich"] .dandy-botanical-foliage.is-secondary {
+    opacity: 0.78;
+  }
+  .dandy-botanical-dew {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.25) 55%, rgba(168, 63, 99, 0.14) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    box-shadow: 0 4px 10px rgba(45, 36, 40, 0.08);
+  }
+  .dandy-botanical-dew.is-a { width: 16px; height: 16px; inset-block-start: 22%; inset-inline-start: 14%; }
+  .dandy-botanical-dew.is-b { width: 10px; height: 10px; inset-block-end: 26%; inset-inline-end: 14%; }
+  .dandy-botanical-dew.is-c { width: 12px; height: 12px; inset-block-start: 16%; inset-inline-end: 24%; display: none; }
+  .dandy-hero[data-bot-density="rich"] .dandy-botanical-dew.is-c { display: block; }
+  .dandy-hero[data-bot-dew="off"] .dandy-botanical-dew { display: none; }
+
+  .dandy-botanical-shadow {
+    position: absolute;
+    inset-inline: 18%;
+    inset-block-end: 8%;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(45, 36, 40, 0.22) 0%, transparent 72%);
+  }
+  .dandy-hero[data-bot-shadow="soft"] .dandy-botanical-shadow { opacity: 0.45; }
+  .dandy-hero[data-bot-shadow="medium"] .dandy-botanical-shadow { opacity: 0.78; }
+  .dandy-hero[data-bot-shadow="deep"] .dandy-botanical-shadow { opacity: 1; height: 28px; }
+  .dandy-hero[data-bot-shadow="off"] .dandy-botanical-shadow { display: none; }
+
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-slides {
+    position: relative;
+    z-index: 2;
+    aspect-ratio: 4 / 4;
+    max-width: 500px;
+    margin-inline: auto;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-frame img {
+    object-fit: contain;
+    transform: scale(calc(var(--slide-zoom, var(--dandy-hero-zoom, 1)) * var(--dandy-botanical-scale, 1)));
+    transform-origin: center center;
+    filter: drop-shadow(0 16px 28px rgba(45, 36, 40, 0.12));
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"][data-hero-object-fit="cover"] .dandy-hero-slides {
+    border-radius: 36px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 0 22px 46px rgba(45, 36, 40, 0.12);
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"][data-hero-object-fit="cover"] .dandy-hero-frame img {
+    object-fit: cover;
+    filter: none;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-controls {
+    position: relative;
+    z-index: 4;
+    margin-top: 12px;
+  }
+  .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-info-rail:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    position: relative;
+    z-index: 4;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(222, 209, 214, 0.8);
+    border-radius: var(--dandy-radius-md);
+  }
+  .dandy-hero-info-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(222, 209, 214, 0.7);
+  }
+  .dandy-hero-info-row:last-child { padding-bottom: 0; border-bottom: none; }
+  .dandy-hero-info-row dt {
+    margin: 0;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--dandy-botanical-deep);
+    letter-spacing: 0.04em;
+  }
+  .dandy-hero-info-row dd {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--dandy-ink-primary);
+    line-height: 1.35;
+  }
+  @media (min-width: 1120px) {
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-carousel {
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 18px;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-info-rail:not([hidden]) {
+      max-width: 158px;
+      align-self: center;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-controls {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 1119px) {
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-info-rail:not([hidden]) {
       flex-direction: row;
       flex-wrap: wrap;
-      align-items: baseline;
       justify-content: space-between;
-      gap: 2px 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--dandy-border-subtle);
+      margin-top: 14px;
     }
-
-    .dandy-hero-fact:last-child {
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-info-row {
+      flex: 1 1 120px;
       padding-bottom: 0;
+      padding-inline-end: 12px;
       border-bottom: none;
+      border-inline-end: 1px solid rgba(222, 209, 214, 0.7);
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-info-row:last-child {
+      padding-inline-end: 0;
+      border-inline-end: none;
+    }
+  }
+  @media (max-width: 899px) {
+    .dandy-hero[data-hero-template="botanical-product-editorial"] {
+      padding-block: 24px 32px;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "visual" "facts";
+      row-gap: 20px;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-carousel {
+      padding: 16px 12px 10px;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-slides {
+      aspect-ratio: 4 / 4;
+      max-width: 340px;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-botanical-foliage.is-secondary {
+      display: none;
+    }
+    .dandy-hero[data-hero-template="botanical-product-editorial"] .dandy-hero-title {
+      font-size: clamp(1.85rem, 7.2vw, 2.55rem);
+      max-width: 18ch;
+    }
+  }
+
+  /* ==========================================================================
+     14. premium-bento-campaign — Rose Mosaic (Modern Beauty Campaign Collage)
+     Zero device frames; Arch/Capsule masks, calm Dandy Rose shapes, optional highlights
+     ========================================================================== */
+  .dandy-hero[data-hero-template="premium-bento-campaign"] {
+    position: relative;
+    background-color: #FFFFFF;
+    padding-block: clamp(34px, 4.8vw, 72px);
+    --bento-gap: 14px;
+    --bento-overlap: -18px;
+    --bento-shape-bg: #E9B8C7;
+    --bento-shape-accent: #C65A7C;
+    --bento-img-radius: 999px 999px 26px 26px;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-spacing="tight"] { --bento-gap: 8px; }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-spacing="spacious"] { --bento-gap: 22px; }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-overlap="subtle"] { --bento-overlap: -8px; }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-overlap="medium"] { --bento-overlap: -20px; }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-img-shape="capsule"] { --bento-img-radius: 999px; }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-img-shape="rounded"] { --bento-img-radius: 26px; }
+
+  .dandy-hero[data-bento-shape-color="soft-blush"] { --bento-shape-bg: #F7E8ED; --bento-shape-accent: #E9B8C7; }
+  .dandy-hero[data-bento-shape-color="dusty-rose"] { --bento-shape-bg: #E9B8C7; --bento-shape-accent: #A83F63; }
+  .dandy-hero[data-bento-shape-color="signature-pink"] { --bento-shape-bg: #D985A0; --bento-shape-accent: #7A2948; }
+  .dandy-hero[data-bento-shape-color="deep-rose"] { --bento-shape-bg: #A83F63; --bento-shape-accent: #E9B8C7; }
+  .dandy-hero[data-bento-shape-color="botanical-sage"] { --bento-shape-bg: #D8E2D8; --bento-shape-accent: #4A5A4A; }
+  .dandy-hero[data-bento-shape-color="dark-berry"] { --bento-shape-bg: #4A182D; --bento-shape-accent: #C65A7C; }
+  .dandy-hero[data-bento-shape-color="warm-ivory"] { --bento-shape-bg: #F4ECE4; --bento-shape-accent: #C6A46A; }
+
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-grid {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    grid-template-areas:
+      "copy visual"
+      "facts visual";
+    column-gap: clamp(28px, 4vw, 60px);
+    align-items: center;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-copy {
+    max-width: var(--dandy-bento-copy-w, 640px);
+    align-self: center;
+    gap: 16px;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-title {
+    font-family: var(--dandy-font-active-sans);
+    font-size: clamp(2rem, 3.65vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.16;
+    letter-spacing: -0.025em;
+    max-width: 16ch;
+  }
+  html[lang="ar"] .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-title {
+    letter-spacing: 0;
+    line-height: 1.24;
+  }
+
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-highlights:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 14px;
+    width: 100%;
+    margin: 10px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--dandy-border-subtle);
+  }
+  .dandy-hero-highlight-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding-inline-end: 12px;
+    border-inline-end: 1px solid var(--dandy-border-subtle);
+  }
+  .dandy-hero-highlight-item:last-child {
+    padding-inline-end: 0;
+    border-inline-end: none;
+  }
+  .dandy-hero-highlight-item dt {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--dandy-ink-muted);
+  }
+  .dandy-hero-highlight-val {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--dandy-ink-primary);
+    line-height: 1.25;
+  }
+  .dandy-hero-highlight-desc {
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--dandy-ink-secondary);
+    line-height: 1.4;
+  }
+
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-carousel {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bento-gap);
+    padding: clamp(14px, 2vw, 24px);
+    isolation: isolate;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-has-collage="true"] .dandy-hero-carousel {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+    align-items: center;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-layout="balanced-mosaic"][data-has-collage="true"] .dandy-hero-carousel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-layout="product-led"][data-has-collage="true"] .dandy-hero-carousel {
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.68fr);
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-bento-shapes {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .dandy-hero[data-bento-shapes="off"] .dandy-bento-shapes { display: none; }
+  .dandy-bento-shape {
+    position: absolute;
+    display: block;
+  }
+  .dandy-bento-shape.is-main {
+    width: 58%;
+    height: 74%;
+    inset-inline-start: 6%;
+    inset-block-start: 8%;
+    background: var(--bento-shape-bg);
+    opacity: 0.42;
+    border-radius: 999px;
+  }
+  .dandy-bento-shape.is-accent {
+    width: 34%;
+    height: 36%;
+    inset-inline-end: 4%;
+    inset-block-end: 8%;
+    background: var(--bento-shape-accent);
+    opacity: 0.22;
+    border-radius: 999px;
+  }
+  .dandy-bento-shape.is-dot {
+    width: 24px;
+    height: 24px;
+    inset-inline-end: 22%;
+    inset-block-start: 6%;
+    border-radius: 50%;
+    background: var(--bento-shape-accent);
+    opacity: 0.36;
+  }
+  .dandy-hero[data-bento-shapes="organic"] .dandy-bento-shape.is-main {
+    border-radius: 62% 38% 52% 48% / 44% 58% 42% 56%;
+  }
+  .dandy-hero[data-bento-shapes="organic"] .dandy-bento-shape.is-accent {
+    border-radius: 42% 58% 38% 62% / 56% 42% 58% 44%;
+  }
+  .dandy-hero[data-bento-shapes="mixed"] .dandy-bento-shape.is-main {
+    border-radius: 999px 999px 48px 48px;
+  }
+  .dandy-hero[data-bento-shapes="mixed"] .dandy-bento-shape.is-accent {
+    border-radius: 36px;
+  }
+
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-slides {
+    position: relative;
+    z-index: 2;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--bento-img-radius);
+    border: 4px solid #FFFFFF;
+    box-shadow: 0 20px 44px rgba(45, 36, 40, 0.14);
+    overflow: hidden;
+    background-color: var(--dandy-bg-stage);
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-layout="product-led"] .dandy-hero-slides {
+    aspect-ratio: 4 / 4;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"]:not([data-hero-object-fit="contain"]) .dandy-hero-frame img {
+    object-fit: cover;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-extras:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bento-gap);
+    position: relative;
+    z-index: 3;
+    margin-inline-start: var(--bento-overlap);
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-item {
+    margin: 0;
+    overflow: hidden;
+    border: 4px solid #FFFFFF;
+    box-shadow: 0 14px 32px rgba(45, 36, 40, 0.12);
+    background-color: var(--dandy-bg-stage);
+    aspect-ratio: 4 / 4;
+    border-radius: 999px;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-item.is-slot-3 {
+    border-radius: 32px;
+    aspect-ratio: 16 / 11;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-img-shape="rounded"] .dandy-hero-collage-item {
+    border-radius: 22px;
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: var(--ci-fit, cover);
+    object-position: var(--ci-pos, 50% 50%);
+    transform: scale(var(--ci-scale, 1));
+  }
+  .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-controls {
+    grid-column: 1 / -1;
+    position: relative;
+    z-index: 4;
+    margin-top: 6px;
+  }
+
+  @media (max-width: 1023px) and (min-width: 768px) {
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "visual" "facts";
+      row-gap: 24px;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-extras:not([hidden]) {
+      margin-inline-start: 0;
+    }
+  }
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-template="premium-bento-campaign"] {
+      padding-block: 24px 32px;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "visual" "facts";
+      row-gap: 22px;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-highlights:not([hidden]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 12px;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-highlight-item {
+      border-inline-end: none;
+      padding-inline-end: 0;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-carousel {
+      padding: 12px 10px 6px;
+      grid-template-columns: minmax(0, 1fr) !important;
+      gap: 10px;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-slides {
+      aspect-ratio: 4 / 4;
+      max-width: 340px;
+      margin-inline: auto;
+      order: 1;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-extras:not([hidden]) {
+      margin-inline-start: 0;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      order: 2;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"][data-collage-count="1"] .dandy-hero-collage-extras:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 320px;
+      margin-inline: auto;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-mobile-order="secondary-first"] .dandy-hero-slides { order: 2; }
+    .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-mobile-order="secondary-first"] .dandy-hero-collage-extras:not([hidden]) { order: 1; }
+    .dandy-hero[data-hero-template="premium-bento-campaign"][data-bento-mobile-order="compact-grid"] .dandy-hero-slides {
+      aspect-ratio: 16 / 11;
+      max-width: 100%;
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-collage-item {
+      border-width: 3px;
+      box-shadow: 0 8px 18px rgba(45, 36, 40, 0.09);
+    }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-controls { order: 3; }
+    .dandy-hero[data-hero-template="premium-bento-campaign"] .dandy-hero-title {
+      font-size: clamp(1.72rem, 6.8vw, 2.3rem);
+    }
+  }
+
+  /* ==========================================================================
+     OPTIONAL PER-BREAKPOINT RESPONSIVE OVERRIDES
+     ========================================================================== */
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-m-align="start"] .dandy-hero-copy { align-items: flex-start; text-align: start; }
+    .dandy-hero[data-hero-m-align="center"] .dandy-hero-copy { align-items: center; text-align: center; }
+    .dandy-hero[data-hero-m-align="center"] .dandy-hero-actions { justify-content: center; }
+    .dandy-hero[data-hero-m-align="end"] .dandy-hero-copy { align-items: flex-end; text-align: end; }
+    .dandy-hero[data-hero-m-align="end"] .dandy-hero-actions { justify-content: flex-end; }
+    .dandy-hero[data-hero-m-hsize="sm"] .dandy-hero-title { font-size: 1.45rem; }
+    .dandy-hero[data-hero-m-hsize="md"] .dandy-hero-title { font-size: 1.75rem; }
+    .dandy-hero[data-hero-m-hsize="lg"] .dandy-hero-title { font-size: 2.05rem; }
+    .dandy-hero[data-hero-m-hsize="xl"] .dandy-hero-title { font-size: 2.3rem; }
+    .dandy-hero[data-hero-m-order="copy-first"] .dandy-hero-grid { grid-template-areas: "copy" "visual" "facts"; }
+    .dandy-hero[data-hero-m-order="image-first"] .dandy-hero-grid { grid-template-areas: "visual" "copy" "facts"; }
+    .dandy-hero[data-hero-m-pad="compact"] { padding-block: 10px 18px; }
+    .dandy-hero[data-hero-m-pad="spacious"] { padding-block: 32px 44px; }
+  }
+
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .dandy-hero[data-hero-t-align="start"] .dandy-hero-copy { align-items: flex-start; text-align: start; }
+    .dandy-hero[data-hero-t-align="start"] .dandy-hero-actions { justify-content: flex-start; }
+    .dandy-hero[data-hero-t-align="center"] .dandy-hero-copy { align-items: center; text-align: center; }
+    .dandy-hero[data-hero-t-align="center"] .dandy-hero-actions { justify-content: center; }
+    .dandy-hero[data-hero-t-align="end"] .dandy-hero-copy { align-items: flex-end; text-align: end; }
+    .dandy-hero[data-hero-t-align="end"] .dandy-hero-actions { justify-content: flex-end; }
+    .dandy-hero[data-hero-t-hsize="sm"] .dandy-hero-title { font-size: 1.7rem; }
+    .dandy-hero[data-hero-t-hsize="md"] .dandy-hero-title { font-size: 2.05rem; }
+    .dandy-hero[data-hero-t-hsize="lg"] .dandy-hero-title { font-size: 2.5rem; }
+    .dandy-hero[data-hero-t-hsize="xl"] .dandy-hero-title { font-size: 2.85rem; }
+    .dandy-hero[data-hero-t-order="copy-first"] .dandy-hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "visual" "facts"; }
+    .dandy-hero[data-hero-t-order="image-first"] .dandy-hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "visual" "copy" "facts"; }
+    .dandy-hero[data-hero-t-pad="compact"] { padding-block: 16px 24px; }
+    .dandy-hero[data-hero-t-pad="spacious"] { padding-block: 42px 58px; }
+  }
+
+  @media (min-width: 1024px) {
+    .dandy-hero[data-hero-d-align="start"] .dandy-hero-copy { align-items: flex-start; text-align: start; }
+    .dandy-hero[data-hero-d-align="start"] .dandy-hero-actions { justify-content: flex-start; }
+    .dandy-hero[data-hero-d-align="center"] .dandy-hero-copy { align-items: center; text-align: center; }
+    .dandy-hero[data-hero-d-align="center"] .dandy-hero-actions { justify-content: center; }
+    .dandy-hero[data-hero-d-align="end"] .dandy-hero-copy { align-items: flex-end; text-align: end; }
+    .dandy-hero[data-hero-d-align="end"] .dandy-hero-actions { justify-content: flex-end; }
+    .dandy-hero[data-hero-d-hsize="sm"] .dandy-hero-title { font-size: 2.15rem; }
+    .dandy-hero[data-hero-d-hsize="md"] .dandy-hero-title { font-size: 2.85rem; }
+    .dandy-hero[data-hero-d-hsize="lg"] .dandy-hero-title { font-size: 3.65rem; }
+    .dandy-hero[data-hero-d-hsize="xl"] .dandy-hero-title { font-size: 4.2rem; }
+    .dandy-hero[data-hero-d-pad="compact"] { padding-block: 22px; }
+    .dandy-hero[data-hero-d-pad="spacious"] { padding-block: 76px; }
+    .dandy-hero[data-hero-d-pos="start"] .dandy-hero-copy { justify-self: start; }
+    .dandy-hero[data-hero-d-pos="center"] .dandy-hero-copy { justify-self: center; }
+    .dandy-hero[data-hero-d-pos="end"] .dandy-hero-copy { justify-self: end; }
+    .dandy-hero .dandy-hero-frame img {
+      object-position: var(--slide-focal, var(--dandy-hero-focal-d, var(--dandy-hero-focal, 50% 50%)));
+    }
+  }
+
+  /* ==========================================================================
+     DEDICATED MOBILE CINEMATIC HERO COPY SWITCH (ZERO DUPLICATE H1)
+     ========================================================================== */
+  .dandy-copy-mobile { display: none; }
+  @media (max-width: 767px) {
+    .dandy-hero[data-has-mob-eyebrow="true"] [data-hero-kicker-desktop] { display: none; }
+    .dandy-hero[data-has-mob-eyebrow="true"] [data-hero-kicker-mobile] { display: inline; }
+    .dandy-hero[data-has-mob-title="true"] [data-hero-title-desktop] { display: none; }
+    .dandy-hero[data-has-mob-title="true"] [data-hero-title-mobile] { display: inline; }
+    .dandy-hero[data-has-mob-subtitle="true"] [data-hero-subtitle-desktop] { display: none; }
+    .dandy-hero[data-has-mob-subtitle="true"] [data-hero-subtitle-mobile] { display: inline; }
+  }
+
+  /* ==========================================================================
+     DEDICATED MOBILE CINEMATIC HERO TEMPLATES (<= 767px ONLY)
+     100% isolated from Tablet (768-1023px) & Desktop (>=1024px) templates.
+     Reuses the single existing hero snow surface on .dandy-hero-carousel.
+     ========================================================================== */
+  @media (max-width: 767px) {
+    .dandy-hero[data-hero-mobile-template^="mobile-"] {
+      --mob-slide-h: 64svh;
+      --mob-slide-min-h: 400px;
+      --mob-slide-max-h: 580px;
+      --mob-img-fit: cover;
+      --mob-img-pos-y: 50%;
+      --mob-img-scale: 1;
+      overflow: hidden;
     }
 
-    .dandy-hero-fact dd {
-      font-size: 0.84rem;
-      text-align: end;
+    /* Height Presets */
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-height="compact"] {
+      --mob-slide-h: 48svh;
+      --mob-slide-min-h: 310px;
+      --mob-slide-max-h: 420px;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-height="standard"] {
+      --mob-slide-h: 62svh;
+      --mob-slide-min-h: 380px;
+      --mob-slide-max-h: 540px;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-height="tall"] {
+      --mob-slide-h: 72svh;
+      --mob-slide-min-h: 440px;
+      --mob-slide-max-h: 640px;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-height="cinematic"] {
+      --mob-slide-h: 80svh;
+      --mob-slide-min-h: 480px;
+      --mob-slide-max-h: 720px;
+    }
+
+    /* Fit, Zoom & Vertical Position */
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-fit="contain"] { --mob-img-fit: contain; }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-fit="cover"] { --mob-img-fit: cover; }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-zoom="subtle"] { --mob-img-scale: 1.04; }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-zoom="medium"] { --mob-img-scale: 1.1; }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-img-pos="top"] { --mob-img-pos-y: 18%; }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-img-pos="center"] { --mob-img-pos-y: 50%; }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-img-pos="bottom"] { --mob-img-pos-y: 82%; }
+
+    /* Shared Minimal Reset: remove desktop clutter/overlays from dedicated mobile layouts */
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-facts,
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-info-rail,
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-highlights,
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-collage-extras {
+      display: none !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-show-deco="off"] .dandy-botanical-stage,
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-show-deco="off"] .dandy-bento-shapes {
+      display: none !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-show-badge="off"] [data-hero-badge] {
+      display: none !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-show-desc="off"] [data-hero-subtitle] {
+      display: none !important;
+    }
+
+    /* Reset Desktop template-specific frames/paddings/offsets */
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-botanical-stage,
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-bento-shapes {
+      display: none;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-grid {
+      position: relative;
+      display: flex !important;
+      flex-direction: column !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-areas: none !important;
+      gap: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      max-width: 100% !important;
+      min-height: 0 !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-visual {
+      width: 100% !important;
+      max-width: 100% !important;
+      order: 1 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      position: relative;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-carousel {
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+      display: block !important;
+      position: relative;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-slides {
+      position: relative !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: var(--mob-slide-h) !important;
+      min-height: var(--mob-slide-min-h) !important;
+      max-height: var(--mob-slide-max-h) !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      overflow: hidden !important;
+      background: #F7E8ED;
+      box-shadow: none !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-frame,
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-frame picture {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-frame img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: var(--mob-img-fit) !important;
+      object-position: var(--slide-focal-m, 50% var(--mob-img-pos-y)) !important;
+      transform: scale(var(--mob-img-scale)) !important;
+      transform-origin: center !important;
+      border-radius: 0 !important;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+
+    /* Mobile Carousel Controls: quiet dots, arrows hidden by default */
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-controls {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 8px 12px 4px !important;
+      justify-content: center !important;
+      gap: 8px !important;
+      margin: 0 !important;
+      z-index: 8;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-arrows="off"] .dandy-hero-nav-btn {
+      display: none !important;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-dots="off"] .dandy-hero-dots {
+      display: none !important;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-arrows="off"][data-mob-dots="off"] .dandy-hero-controls {
+      display: none !important;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-dot {
+      height: 6px;
+      width: 6px;
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-dot.is-active {
+      width: 20px;
+      background-color: var(--dandy-accent-primary, #A83F63);
+    }
+
+    /* Mobile CTA Independence (never mutates Desktop/Tablet!) */
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-primary-cta="false"] [data-hero-cta],
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-secondary-cta="false"] [data-hero-secondary-cta] {
+      display: none !important;
+    }
+    /* Minimal density hides secondary CTA automatically unless user explicitly sets showSecondaryCta=true */
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-density="minimal"][data-mob-secondary-cta="auto"] [data-hero-secondary-cta] {
+      display: none !important;
+    }
+    /* Collapse actions row cleanly when both CTAs are suppressed on mobile */
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-primary-cta="false"][data-mob-secondary-cta="false"] .dandy-hero-actions,
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-primary-cta="false"][data-mob-density="minimal"][data-mob-secondary-cta="auto"] .dandy-hero-actions,
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-primary-cta="false"] .dandy-hero-actions:has([data-hero-secondary-cta][hidden]),
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-secondary-cta="false"] .dandy-hero-actions:has([data-hero-cta][hidden]),
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-density="minimal"][data-mob-secondary-cta="auto"] .dandy-hero-actions:has([data-hero-cta][hidden]) {
+      display: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .dandy-hero[data-hero-mobile-template^="mobile-"] .dandy-hero-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      width: 100%;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-layout="inline"] .dandy-hero-actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-layout="inline"] .dandy-hero-actions .dandy-btn {
+      width: auto;
+      min-width: 142px;
+      padding: 11px 22px;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-layout="stack"] .dandy-hero-actions {
+      flex-direction: column;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-layout="stack"] .dandy-hero-actions .dandy-btn {
+      width: 100%;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-align="start"] .dandy-hero-copy {
+      align-items: flex-start !important;
+      text-align: start !important;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-align="start"] .dandy-hero-actions {
+      justify-content: flex-start !important;
+      align-items: flex-start;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-align="center"] .dandy-hero-copy {
+      align-items: center !important;
+      text-align: center !important;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-align="center"] .dandy-hero-actions {
+      justify-content: center !important;
+      align-items: center;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-align="end"] .dandy-hero-copy {
+      align-items: flex-end !important;
+      text-align: end !important;
+    }
+    .dandy-hero[data-hero-mobile-template^="mobile-"][data-mob-cta-align="end"] .dandy-hero-actions {
+      justify-content: flex-end !important;
+      align-items: flex-end;
+    }
+
+    /* ----------------------------------------------------------------------
+       TEMPLATE 1: mobile-cinematic-cover (Full-Bleed Campaign Cover)
+       ---------------------------------------------------------------------- */
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] {
+      padding: 0 !important;
+      background: #2D2428 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-slides::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      background: linear-gradient(
+        to top,
+        rgba(24, 13, 19, 0.92) 0%,
+        rgba(28, 16, 22, 0.78) 28%,
+        rgba(34, 21, 28, 0.48) 50%,
+        rgba(45, 36, 40, 0.14) 70%,
+        transparent 86%
+      );
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-copy {
+      position: absolute !important;
+      inset-inline: 0 !important;
+      bottom: 0 !important;
+      top: auto !important;
+      z-index: 7 !important;
+      order: 2 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 24px 20px 38px !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      gap: 8px;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-actions {
+      pointer-events: auto;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-kicker {
+      color: #FBE8EE !important;
+      font-size: 0.72rem !important;
+      letter-spacing: 0.14em !important;
+      text-shadow: 0 1px 8px rgba(20, 10, 16, 0.65);
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-title {
+      color: #FCF8F7 !important;
+      font-size: clamp(1.62rem, 6.8vw, 2.2rem) !important;
+      line-height: 1.16 !important;
+      text-shadow: 0 2px 16px rgba(20, 10, 16, 0.68);
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-subtitle {
+      color: rgba(252, 248, 247, 0.94) !important;
+      font-size: 0.9rem !important;
+      line-height: 1.5 !important;
+      text-shadow: 0 1px 10px rgba(20, 10, 16, 0.55);
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-controls {
+      position: absolute !important;
+      bottom: 8px !important;
+      inset-inline: 0 !important;
+      padding: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-dot {
+      background: rgba(252, 248, 247, 0.45);
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-hero-dot.is-active {
+      background: #E9B8C7;
+    }
+
+    /* ----------------------------------------------------------------------
+       TEMPLATE 2: mobile-product-spotlight (Calm Packaging Stage)
+       ---------------------------------------------------------------------- */
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] {
+      padding: 20px 18px 28px !important;
+      background: linear-gradient(180deg, #FCF8F7 0%, #F7E8ED 58%, #FCF8F7 100%) !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-visual {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 6px !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"][data-mob-show-deco="on"] .dandy-hero-visual::before {
+      content: '';
+      position: absolute;
+      width: 78%;
+      aspect-ratio: 1 / 1;
+      max-width: 300px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -52%);
+      border-radius: 52% 48% 46% 54% / 48% 52% 48% 52%;
+      background: radial-gradient(circle at 40% 35%, #FFFFFF 0%, #E9B8C7 100%);
+      opacity: 0.48;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-slides {
+      background: transparent !important;
+      height: min(var(--mob-slide-h), 420px) !important;
+      min-height: 290px !important;
+      z-index: 1;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-frame img {
+      padding: 10px 8px;
+      filter: drop-shadow(0 16px 26px rgba(45, 36, 40, 0.14));
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-copy {
+      order: 2 !important;
+      position: static !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 14px 4px 0 !important;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 100% !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-kicker {
+      color: #A83F63 !important;
+      font-size: 0.72rem !important;
+      letter-spacing: 0.12em !important;
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-title {
+      color: #2D2428 !important;
+      font-size: clamp(1.48rem, 6vw, 1.9rem) !important;
+      line-height: 1.24 !important;
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-product-spotlight"] .dandy-hero-subtitle {
+      color: #75666D !important;
+      font-size: 0.9rem !important;
+      line-height: 1.55 !important;
+      max-width: 34ch;
+      margin: 0 !important;
+    }
+
+    /* ----------------------------------------------------------------------
+       TEMPLATE 3: mobile-editorial-image-first (Image First, Clean Copy Below)
+       ---------------------------------------------------------------------- */
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] {
+      padding: 14px 16px 30px !important;
+      background: #FCF8F7 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-slides {
+      border-radius: 18px !important;
+      box-shadow: 0 12px 28px rgba(45, 36, 40, 0.08) !important;
+      border: 1px solid #DED1D6;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-frame,
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-frame picture,
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-frame img {
+      border-radius: 17px !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-copy {
+      order: 2 !important;
+      position: static !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 20px 4px 0 !important;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 100% !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-kicker {
+      color: #A83F63 !important;
+      font-size: 0.72rem !important;
+      letter-spacing: 0.14em !important;
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-title {
+      color: #2D2428 !important;
+      font-size: clamp(1.55rem, 6.2vw, 2.02rem) !important;
+      line-height: 1.22 !important;
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-editorial-image-first"] .dandy-hero-subtitle {
+      color: #75666D !important;
+      font-size: 0.92rem !important;
+      line-height: 1.6 !important;
+      margin: 0 !important;
+    }
+
+    /* ----------------------------------------------------------------------
+       TEMPLATE 4: mobile-minimal-campaign (Ultra-Quiet Beauty Poster)
+       ---------------------------------------------------------------------- */
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] {
+      padding: 0 !important;
+      background: #2D2428 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-slides::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      background: linear-gradient(
+        to top,
+        rgba(24, 13, 19, 0.90) 0%,
+        rgba(28, 16, 22, 0.72) 26%,
+        rgba(34, 21, 28, 0.36) 46%,
+        rgba(45, 36, 40, 0.08) 64%,
+        transparent 78%
+      );
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-copy {
+      position: absolute !important;
+      inset-inline: 0 !important;
+      bottom: 0 !important;
+      top: auto !important;
+      z-index: 7 !important;
+      order: 2 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 20px 20px 34px !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-actions {
+      pointer-events: auto;
+      margin-top: 10px;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-kicker {
+      color: #FBE8EE !important;
+      font-size: 0.7rem !important;
+      letter-spacing: 0.16em !important;
+      text-shadow: 0 1px 8px rgba(20, 10, 16, 0.65);
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-title {
+      color: #FCF8F7 !important;
+      font-size: clamp(1.48rem, 6vw, 1.95rem) !important;
+      line-height: 1.18 !important;
+      text-shadow: 0 2px 14px rgba(20, 10, 16, 0.68);
+      margin: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-controls {
+      position: absolute !important;
+      bottom: 8px !important;
+      inset-inline: 0 !important;
+      padding: 0 !important;
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-dot {
+      background: rgba(252, 248, 247, 0.4);
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-hero-dot.is-active {
+      background: #E9B8C7;
+    }
+    /* High-contrast outline/text CTAs over dark cinematic/minimal posters */
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-btn[data-cta-variant="outline"],
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-btn[data-cta-variant="outline"] {
+      color: #FCF8F7;
+      border-color: rgba(252, 248, 247, 0.78);
+      background: rgba(45, 36, 40, 0.25);
+    }
+    .dandy-hero[data-hero-mobile-template="mobile-cinematic-cover"] .dandy-btn[data-cta-variant="text"],
+    .dandy-hero[data-hero-mobile-template="mobile-minimal-campaign"] .dandy-btn[data-cta-variant="text"] {
+      color: #E9B8C7;
     }
   }
 </style>

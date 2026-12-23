@@ -195,15 +195,15 @@ const accountActive = isNavHrefActive(currentPath, accountHref, [loginHref]);
       position: absolute;
       top: 0;
       inset-inline: 24%;
-      height: 2px;
-      background-color: var(--dandy-ink-primary);
+      height: 2.5px;
+      background-color: var(--dandy-accent-primary);
       border-radius: 0 0 2px 2px;
       transform: scaleX(0);
       transition: transform var(--dandy-transition-fast);
     }
 
     .dandy-bottom-link.active {
-      color: var(--dandy-ink-primary) !important;
+      color: var(--dandy-accent-text) !important;
       font-weight: 700;
     }
 
@@ -212,7 +212,7 @@ const accountActive = isNavHrefActive(currentPath, accountHref, [loginHref]);
     }
 
     .dandy-bottom-link:hover {
-      color: var(--dandy-ink-primary) !important;
+      color: var(--dandy-accent-primary) !important;
     }
 
     .dandy-bottom-icon-wrap {

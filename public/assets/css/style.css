@@ -124,7 +124,7 @@ nav ul li a {
 
 nav ul li a:hover, nav ul li.active a {
   color: var(--color-blush);
-  background: rgba(219, 39, 119, 0.05);
+  background: rgba(168, 63, 99, 0.06);
 }
 
 nav ul li a.nav-track-btn {
@@ -665,7 +665,7 @@ nav ul li.dropdown .dropdown-menu li a { text-align: right; }
 
 .browse-more a:hover { background: var(--dandy-accent-hover);
   transform: translateY(-3px);
-  box-shadow: 0 12px 28px rgba(254, 93, 159, 0.25);
+  box-shadow: 0 12px 28px rgba(168, 63, 99, 0.22);
 }
 
 /* ==========================================
@@ -1333,8 +1333,8 @@ footer.legacy-footer {
   top: 10px;
   right: 10px;
   background-color: #ffffff;
-  color: var(--color-rose-kiss-500, #fe5d9f);
-  border: 1px solid var(--color-soft-blossom-700, #f9d8e5);
+  color: var(--dandy-accent-primary, #A83F63);
+  border: 1px solid var(--dandy-border-accent, #E9B8C7);
   font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 7px;
@@ -1346,9 +1346,9 @@ footer.legacy-footer {
 
 .card-badge.sold-out,
 .discount-badge.sold-out {
-  background-color: var(--color-dust-grey-100, #2c2828);
+  background-color: var(--dandy-ink-primary, #2D2428);
   color: #ffffff;
-  border-color: var(--color-dust-grey-100, #2c2828);
+  border-color: var(--dandy-ink-primary, #2D2428);
 }
 
 /* 3. WISHLIST CONTROL */
@@ -1375,15 +1375,15 @@ footer.legacy-footer {
 }
 
 .btn-card-wishlist:hover {
-  color: var(--color-rose-kiss-500, #fe5d9f);
+  color: var(--dandy-accent-primary, #A83F63);
   background-color: #ffffff;
   transform: scale(1.08);
 }
 
 .btn-card-wishlist.active {
-  color: var(--color-rose-kiss-500, #fe5d9f);
+  color: var(--dandy-accent-primary, #A83F63);
   background-color: #ffffff;
-  box-shadow: 0 2px 6px rgba(254, 93, 159, 0.25);
+  box-shadow: 0 2px 6px rgba(168, 63, 99, 0.22);
 }
 
 .btn-card-wishlist svg {
@@ -1462,7 +1462,7 @@ footer.legacy-footer {
 .modern-product-card:hover .card-title,
 .product-card:hover .product-title,
 .product-card:hover .product-title-card {
-  color: var(--color-rose-kiss-500, #fe5d9f) !important;
+  color: var(--dandy-accent-primary, #A83F63) !important;
 }
 
 /* 6. PRICE ROW */
@@ -1515,8 +1515,8 @@ footer.legacy-footer {
 
 .card-add-btn:hover,
 .add-cart-btn:hover {
-  background-color: var(--color-rose-kiss-500, #fe5d9f) !important;
-  border-color: var(--color-rose-kiss-500, #fe5d9f) !important;
+  background-color: var(--dandy-accent-primary, #A83F63) !important;
+  border-color: var(--dandy-accent-primary, #A83F63) !important;
   color: #ffffff !important;
   transform: none !important;
   box-shadow: none !important;

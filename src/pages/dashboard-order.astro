@@ -194,7 +194,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <!-- مربع بحث بسجل عميل (رقم الهاتف) -->
         <div class="customer-history-search-card" style="background: var(--color-surface-soft, #fcfcfc); border: 1px solid var(--border-light, #eaeaea); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(219,39,119,0.1); color: var(--color-blush, #DB2777); font-size: 1.1rem;"><i class="fas fa-history"></i></span>
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(168,63,99,0.1); color: var(--dandy-accent-primary, #A83F63); font-size: 1.1rem;"><i class="fas fa-history"></i></span>
             <div>
               <h4 style="margin: 0; font-size: 0.95rem; font-weight: 800; color: var(--color-primary, #333);">🔍 بحث بسجل عميل (رقم الهاتف)</h4>
               <p style="margin: 0; font-size: 0.8rem; color: var(--color-muted, #777);">استعلام فوري عن كامل سجل وفواتير العميل في قاعدة البيانات</p>
@@ -202,7 +202,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </div>
           <div style="display: flex; gap: 8px; flex: 1; max-width: 440px; min-width: 280px;">
             <input type="tel" id="customerPhoneInput" placeholder="🔍 بحث بسجل عميل (رقم الهاتف)..." style="flex: 1; padding: 9px 14px; border: 1px solid var(--border-light, #eaeaea); border-radius: 8px; font-size: 0.9rem; outline: none; background: #fff; font-family: inherit;" onkeydown="if(event.key==='Enter') searchCustomerHistory()" />
-            <button class="btn-utility" style="background: var(--color-blush, #DB2777); color: #fff; border: none; padding: 9px 18px; font-weight: 700; white-space: nowrap; cursor: pointer; border-radius: 8px;" onclick="searchCustomerHistory()"><i class="fas fa-search"></i> بحث</button>
+            <button class="btn-utility" style="background: var(--dandy-accent-primary, #A83F63); color: #fff; border: none; padding: 9px 18px; font-weight: 700; white-space: nowrap; cursor: pointer; border-radius: 8px;" onclick="searchCustomerHistory()"><i class="fas fa-search"></i> بحث</button>
           </div>
         </div>
 
@@ -221,7 +221,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 <option value="تم التوصيل">نقل إلى تم التوصيل</option>
               </select>
               <button class="btn-utility" onclick="applyBulkAction()"><i class="fas fa-check-double"></i> تطبيق</button>
-              <button class="btn-utility" style="background: #fdf2f8; border-color: #f472b6; color: #be185d;" onclick="triggerEmailDiagnostic()" title="إرسال بريد تجريبي لفحص الاتصال بـ Google Apps Script"><i class="fas fa-paper-plane"></i> ✉️ فحص خادم البريد (Diagnostic)</button>
+              <button class="btn-utility" style="background: #F7E8ED; border-color: #E9B8C7; color: #7A2948;" onclick="triggerEmailDiagnostic()" title="إرسال بريد تجريبي لفحص الاتصال بـ Google Apps Script"><i class="fas fa-paper-plane"></i> ✉️ فحص خادم البريد (Diagnostic)</button>
               <button class="btn-utility export-btn" onclick="exportOrdersToCSV(currentFiltered)"><i class="fas fa-file-excel"></i> 📤 تصدير Excel</button>
             </div>
           </div>
@@ -1095,7 +1095,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           let variantBadge = '';
           if (varInfo && varInfo.text && String(varInfo.text).trim() !== '' && varInfo.text !== 'undefined') {
             variantBadge = `
-              <div style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; color:var(--color-blush); font-weight:700; background:rgba(219,39,119,0.08); padding:3px 10px; border-radius:99px; border:1px solid rgba(219,39,119,0.22); margin-top:4px;">
+              <div style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; color:var(--dandy-accent-text, #7A2948); font-weight:700; background:rgba(168,63,99,0.08); padding:3px 10px; border-radius:99px; border:1px solid rgba(168,63,99,0.22); margin-top:4px;">
                 <i class="fas fa-spray-can" style="font-size:0.75rem;"></i>
                 <span>${escapeHtml(varInfo.label)}: <strong>${escapeHtml(varInfo.text)}</strong></span>
               </div>

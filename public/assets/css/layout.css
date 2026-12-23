@@ -58,7 +58,7 @@ body {
   .cta-btn:hover {
     background: var(--dandy-accent-hover) !important;
     border-color: var(--dandy-accent-hover) !important;
-    box-shadow: 0 4px 12px rgba(254, 93, 159, 0.25) !important;
+    box-shadow: 0 4px 12px rgba(168, 63, 99, 0.22) !important;
     transform: translateY(-1px) !important;
   }
 
@@ -108,7 +108,7 @@ textarea:focus-visible {
   cursor: pointer;
 }
 .dot.active {
-  background-color: var(--color-rose-kiss-500, #fe5d9f) !important;
+  background-color: var(--dandy-accent-primary, #A83F63) !important;
 }
 
 /* Dot base background */

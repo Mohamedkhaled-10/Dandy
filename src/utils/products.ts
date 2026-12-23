@@ -339,7 +339,7 @@ export function parseDescriptionToHtml(textStr?: string): string {
     if (chunk.includes('مميزات') || chunk.startsWith('مميزات:')) {
       const lines = chunk.split('\n');
       containerHtml += `<div class="desc-card-section">
-        <h4 class="desc-section-title"><i class="fas fa-magic" style="color:var(--color-blush, #db2777);"></i> ${escapeHtml(lines[0])}</h4>
+        <h4 class="desc-section-title"><i class="fas fa-magic" style="color:var(--dandy-accent-primary, #A83F63);"></i> ${escapeHtml(lines[0])}</h4>
         <ul class="desc-list-points">`;
       lines.slice(1).forEach(l => {
         const cleanLine = l.replace(/^[-*•\s\d)]+/, '').trim();
@@ -371,7 +371,7 @@ export function parseDescriptionToHtml(textStr?: string): string {
       const lines = chunk.split('\n');
       const bodyLines = lines.slice(1).map(l => escapeHtml(l)).join('<br>');
       containerHtml += `<div class="desc-card-section">
-        <h4 class="desc-section-title"><i class="fas fa-flask" style="color:var(--color-blush, #db2777);"></i> ${escapeHtml(lines[0])}</h4>
+        <h4 class="desc-section-title"><i class="fas fa-flask" style="color:var(--dandy-accent-primary, #A83F63);"></i> ${escapeHtml(lines[0])}</h4>
         <p class="desc-text-content">${bodyLines || escapeHtml(lines[0])}</p>
       </div>`;
     } else {

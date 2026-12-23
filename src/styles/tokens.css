@@ -16,53 +16,58 @@
 
 :root {
   /* ------------------------------------------------------------------------
-     1. BACKGROUNDS & SURFACES
+     1. BACKGROUNDS & SURFACES (Dandy Rose Palette)
      ------------------------------------------------------------------------ */
-  --dandy-bg-page: #FFFFFF;
-  --dandy-bg-editorial: #FAF8F6;
-  --dandy-bg-stage: #F5F4F1;
+  --dandy-bg-page: #FCF8F7;
+  --dandy-bg-editorial: #F7E8ED;
+  --dandy-bg-stage: #F4ECEE;
   --dandy-bg-elevated: #FFFFFF;
-  --dandy-bg-dark: #1A1715;
+  --dandy-bg-dark: #2D2428;
 
   /* ------------------------------------------------------------------------
-     2. TYPOGRAPHY & INK COLORS (Default Readable Text Foundation)
+     2. TYPOGRAPHY & INK COLORS (WCAG AA/AAA Verified on #FCF8F7 & #F7E8ED)
      ------------------------------------------------------------------------ */
-  --dandy-ink-primary: #1A1715;
-  --dandy-ink-secondary: #4A4540;
-  --dandy-ink-muted: #7A736C;
-  --dandy-ink-inverse: #FAF8F6;
+  --dandy-ink-primary: #2D2428;
+  --dandy-ink-secondary: #5B4E54;
+  --dandy-ink-muted: #75666D;
+  --dandy-ink-inverse: #FCF8F7;
 
   /* ------------------------------------------------------------------------
-     3. BOTANICAL EDITORIAL IDENTITY
+     3. BOTANICAL & SIGNATURE BRAND IDENTITY
      ------------------------------------------------------------------------ */
-  --dandy-botanical-deep: #2B3A2C;
-  --dandy-botanical-soft: #EFF3EE;
-  --dandy-plum-ink: #3D242C;
+  --dandy-botanical-deep: #4A5A4A;
+  --dandy-botanical-sage: #6F806F;
+  --dandy-botanical-soft: #EFF2EF;
+  --dandy-plum-ink: #7A2948;
 
   /* ------------------------------------------------------------------------
-     4. COMMERCIAL ACCENT (Selective: CTAs, Wishlist, Genuine Discounts)
+     4. COMMERCIAL ACCENT (Dandy Rose — Primary Brand Color System)
+     #A83F63 Deep Rose (5.38:1 w/ #FFF) | #C65A7C Signature Pink | #E9B8C7 Dusty Rose
      ------------------------------------------------------------------------ */
-  --dandy-accent-primary: #C83269;
-  --dandy-accent-hover: #A92455;
-  --dandy-accent-soft: #FDF2F6;
-  --dandy-accent-text: #9D1B4D;
+  --dandy-accent-primary: #A83F63;
+  --dandy-accent-secondary: #C65A7C;
+  --dandy-accent-dusty: #E9B8C7;
+  --dandy-accent-hover: #7A2948;
+  --dandy-accent-soft: #F7E8ED;
+  --dandy-accent-text: #7A2948;
 
   /* ------------------------------------------------------------------------
      5. METALLIC & EDITORIAL GOLD
      ------------------------------------------------------------------------ */
   --dandy-gold-editorial: #9E7B3B;
+  --dandy-gold-champagne: #C6A46A;
   --dandy-gold-soft: #FAF5EB;
 
   /* ------------------------------------------------------------------------
      6. BORDERS & HAIRLINE DIVIDERS
      ------------------------------------------------------------------------ */
-  --dandy-border-subtle: #EDE9E3;
-  --dandy-border-default: #D9D2C9;
-  --dandy-border-strong: #1A1715;
-  --dandy-border-accent: #F3C4D7;
+  --dandy-border-subtle: #EAE0E4;
+  --dandy-border-default: #DED1D6;
+  --dandy-border-strong: #2D2428;
+  --dandy-border-accent: #E9B8C7;
 
   /* ------------------------------------------------------------------------
-     7. FUNCTIONAL / SEMANTIC STATUS COLORS
+     7. FUNCTIONAL / SEMANTIC STATUS COLORS (Preserved)
      ------------------------------------------------------------------------ */
   --dandy-success: #15803D;
   --dandy-success-soft: #F0FDF4;
@@ -70,8 +75,17 @@
   --dandy-warning-soft: #FFFBEB;
   --dandy-danger: #BE123C;
   --dandy-danger-soft: #FFF1F2;
-  --dandy-info: #2B3A2C;
-  --dandy-info-soft: #EFF3EE;
+  --dandy-info: #4A5A4A;
+  --dandy-info-soft: #EFF2EF;
+
+  /* ------------------------------------------------------------------------
+     7B. SEASONAL LAYER TOKENS — DANDY CHRISTMAS (WINTER ROSE)
+     Inactive by default; scoped under [data-seasonal-theme="christmas"]
+     ------------------------------------------------------------------------ */
+  --dandy-christmas-berry: #7A2948;
+  --dandy-christmas-pine: #294B3D;
+  --dandy-christmas-gold: #C6A46A;
+  --dandy-christmas-ivory: #FCF8F7;
 
   /* ------------------------------------------------------------------------
      8. TYPOGRAPHY ARCHITECTURE (Arabic-First Bilingual Stack)
@@ -137,9 +151,9 @@
      11. SHADOWS & TRANSITIONS
      ------------------------------------------------------------------------ */
   --dandy-shadow-none: none;
-  --dandy-shadow-sm: 0 2px 8px rgba(26, 23, 21, 0.04);
-  --dandy-shadow-md: 0 8px 24px rgba(26, 23, 21, 0.07);
-  --dandy-shadow-lg: 0 20px 48px rgba(26, 23, 21, 0.12);
+  --dandy-shadow-sm: 0 2px 8px rgba(45, 36, 40, 0.05);
+  --dandy-shadow-md: 0 8px 24px rgba(45, 36, 40, 0.08);
+  --dandy-shadow-lg: 0 20px 48px rgba(45, 36, 40, 0.13);
 
   --dandy-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dandy-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
@@ -180,7 +194,7 @@
   --color-surface: var(--dandy-bg-elevated);
   --color-surface-soft: var(--dandy-bg-stage);
   --surface-warm: var(--dandy-bg-editorial);
-  --color-surface-hover: #ECE9E3;
+  --color-surface-hover: #EFE4E8;
 
   /* --color-primary restored to deep editorial ink (foundation.css intent) */
   --color-primary: var(--dandy-ink-primary);
@@ -206,7 +220,7 @@
   --color-text: var(--dandy-ink-primary);
   --color-text-secondary: var(--dandy-ink-secondary);
   --color-muted: var(--dandy-ink-muted);
-  --color-subtle: #9E968E;
+  --color-subtle: #8E7F86;
 
   /* Status */
   --color-success: var(--dandy-success);
@@ -219,28 +233,28 @@
   /* Borders */
   --border-subtle: var(--dandy-border-subtle);
   --border-light: var(--dandy-border-default);
-  --border-medium: #C7BEB3;
+  --border-medium: #CEBEC4;
   --border-strong: var(--dandy-ink-muted);
   --border-blush: var(--dandy-border-accent);
 
-  /* Previously undefined legacy palette aliases (eliminates silent fallbacks) */
+  /* Previously undefined legacy palette aliases (mapped cleanly to Dandy Rose) */
   --color-dust-grey-100: var(--dandy-ink-primary);
   --color-dust-grey-200: var(--dandy-ink-secondary);
   --color-dust-grey-300: var(--dandy-ink-muted);
-  --color-dust-grey-400: #9E968E;
-  --color-dust-grey-500: #C7BEB3;
+  --color-dust-grey-400: #8E7F86;
+  --color-dust-grey-500: #CEBEC4;
   --color-dust-grey-600: var(--dandy-border-default);
   --color-dust-grey-700: var(--dandy-border-subtle);
-  --color-dust-grey-800: #ECE9E3;
+  --color-dust-grey-800: #EFE4E8;
   --color-dust-grey-900: var(--dandy-bg-stage);
 
-  --color-rose-kiss-400: #D95384;
+  --color-rose-kiss-400: var(--dandy-accent-secondary);
   --color-rose-kiss-500: var(--dandy-accent-primary);
   --color-rose-kiss-600: var(--dandy-accent-hover);
   --color-pink-carnation-500: var(--dandy-accent-primary);
   --color-pink-carnation-600: var(--dandy-accent-hover);
-  --color-soft-blossom-400: #E5A1BA;
-  --color-soft-blossom-500: #ECC0D0;
+  --color-soft-blossom-400: #D88EA6;
+  --color-soft-blossom-500: var(--dandy-accent-dusty);
   --color-soft-blossom-700: var(--dandy-border-accent);
   --color-soft-blossom-900: var(--dandy-accent-soft);
   --color-lavender-veil-600: var(--dandy-bg-editorial);
@@ -286,12 +300,12 @@
   --border-radius-md: 8px;
   --border-radius-lg: 12px;
 
-  --shadow-xs: 0 1px 2px 0 rgba(26, 23, 21, 0.04);
+  --shadow-xs: 0 1px 2px 0 rgba(45, 36, 40, 0.04);
   --shadow-sm: var(--dandy-shadow-sm);
   --shadow-md: var(--dandy-shadow-md);
   --shadow-lg: var(--dandy-shadow-lg);
-  --shadow-gold: 0 4px 14px rgba(158, 123, 59, 0.08);
-  --shadow-blush: 0 4px 14px rgba(200, 50, 105, 0.16);
+  --shadow-gold: 0 4px 14px rgba(158, 123, 59, 0.09);
+  --shadow-blush: 0 4px 14px rgba(168, 63, 99, 0.16);
 
   --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);

@@ -9,16 +9,26 @@ import SiteHeader from './layout/SiteHeader.astro';
 import MobileNavDrawer from './layout/MobileNavDrawer.astro';
 import SearchDrawer from './layout/SearchDrawer.astro';
 import type { CounterpartAvailability, Locale } from '../i18n/types';
+import type { SiteBrandingLogoConfig } from '../utils/site-branding';
 
 export interface Props {
   locale?: Locale;
   counterpartAvailability?: CounterpartAvailability;
+  siteBranding?: SiteBrandingLogoConfig;
 }
 
-const { locale = 'ar', counterpartAvailability } = Astro.props;
+const { locale = 'ar', counterpartAvailability, siteBranding } = Astro.props;
 ---
 
 <AnnouncementBar locale={locale} />
-<SiteHeader locale={locale} counterpartAvailability={counterpartAvailability} />
-<MobileNavDrawer locale={locale} counterpartAvailability={counterpartAvailability} />
+<SiteHeader
+  locale={locale}
+  counterpartAvailability={counterpartAvailability}
+  siteBranding={siteBranding}
+/>
+<MobileNavDrawer
+  locale={locale}
+  counterpartAvailability={counterpartAvailability}
+  siteBranding={siteBranding}
+/>
 <SearchDrawer locale={locale} />

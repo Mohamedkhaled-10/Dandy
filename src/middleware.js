@@ -1,5 +1,16 @@
-// Astro Server Middleware for legacy redirect handling
-export async function onRequest({ url, redirect }, next) {
+function readPreferredLocaleCookie(request) {
+  try {
+    const cookieHeader = request?.headers?.get('cookie') || '';
+    if (!cookieHeader) return null;
+    const match = cookieHeader.match(/(?:^|;\s*)dandy_preferred_locale=(ar|en)(?:\s*;|$)/i);
+    return match ? match[1].toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+// Astro Server Middleware for legacy redirect handling & English-default root entry
+export async function onRequest({ request, url, redirect }, next) {
   const pathname = url.pathname;
 
   // Known legacy route mapping
@@ -66,6 +77,40 @@ export async function onRequest({ url, redirect }, next) {
     const lastSegment = (segments[segments.length - 1] || '').replace(/\.html$/, '');
     const finalDest = (lastSegment === 'index' || lastSegment === '') ? '/' : '/' + lastSegment;
     return redirect(finalDest + url.search, 301);
+  }
+
+  // English-default entry at root `/` for new visitors without explicit Arabic preference.
+  // Never inspects Accept-Language / navigator.language. Never touches `/en/` or explicit sub-routes.
+  if (pathname === '/') {
+    const isPreviewIframe =
+      url.searchParams.get('studio_preview') === '1' ||
+      url.searchParams.get('christmas_preview') === '1';
+    if (!isPreviewIframe) {
+      const preferredLocale = readPreferredLocaleCookie(request);
+      if (preferredLocale !== 'ar') {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: '/en/' + url.search,
+            'Cache-Control': 'private, no-store',
+            Vary: 'Cookie',
+          },
+        });
+      }
+      const res = await next();
+      const headers = new Headers(res.headers);
+      const existingVary = headers.get('Vary');
+      if (!existingVary) {
+        headers.set('Vary', 'Cookie');
+      } else if (!existingVary.toLowerCase().includes('cookie')) {
+        headers.set('Vary', `${existingVary}, Cookie`);
+      }
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers,
+      });
+    }
   }
 
   return next();

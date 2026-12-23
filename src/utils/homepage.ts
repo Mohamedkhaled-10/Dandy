@@ -4,13 +4,18 @@
  * publishes take immediate effect (keeping in-memory state strictly as error fallback).
  */
 
-import type {
-  HomepageStudioState,
-  ReviewItem,
-  HeroSlide,
-  DynamicSection,
-  CustomSection,
-  StudioCategoryItem,
+import {
+  resolveHeroCarousel,
+  resolveHeroMobileTemplate,
+  resolveHeroPresentation,
+  resolveHeroTemplate,
+  resolveMobilePresentation,
+  type HomepageStudioState,
+  type ReviewItem,
+  type HeroSlide,
+  type DynamicSection,
+  type CustomSection,
+  type StudioCategoryItem,
 } from '../scripts/homepage-studio';
 
 const RTDB_URL = 'https://dandy-562fc-default-rtdb.europe-west1.firebasedatabase.app';
@@ -103,10 +108,26 @@ export async function getHomepageStudioData(
   }
 
   const safeHome = homeData || {};
+  const resolvedHeroTemplate = resolveHeroTemplate(safeHome.heroTemplate);
+  const resolvedMobileHeroTemplate = resolveHeroMobileTemplate(safeHome.mobileHeroTemplate);
   const state: HomepageStudioState = {
     hero: normalizeArray<HeroSlide>(safeHome.dynamicHero),
     heroMeta:
       safeHome.heroMeta && typeof safeHome.heroMeta === 'object' ? safeHome.heroMeta : undefined,
+    heroTemplate: resolvedHeroTemplate,
+    heroPresentation:
+      safeHome.heroPresentation && typeof safeHome.heroPresentation === 'object'
+        ? resolveHeroPresentation(safeHome.heroPresentation, resolvedHeroTemplate)
+        : undefined,
+    heroCarousel:
+      safeHome.heroCarousel && typeof safeHome.heroCarousel === 'object'
+        ? resolveHeroCarousel(safeHome.heroCarousel)
+        : undefined,
+    mobileHeroTemplate: resolvedMobileHeroTemplate,
+    mobilePresentation:
+      safeHome.mobilePresentation && typeof safeHome.mobilePresentation === 'object'
+        ? resolveMobilePresentation(safeHome.mobilePresentation, resolvedMobileHeroTemplate)
+        : undefined,
     sections: normalizeArray<DynamicSection>(safeHome.dynamicSections),
     trust:
       safeHome.trust && typeof safeHome.trust === 'object'

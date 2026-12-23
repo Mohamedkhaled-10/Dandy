@@ -367,8 +367,17 @@ export function resolveLocalizedHomepageStudioState(
         ...slide,
         title: pickNonEmptyString(dOv?.title, sOv?.title) ?? slide.title,
         subtitle: pickNonEmptyString(dOv?.subtitle, sOv?.subtitle) ?? slide.subtitle,
+        eyebrow: pickNonEmptyString((dOv as any)?.eyebrow, slide.eyebrow) ?? slide.eyebrow,
+        badge: pickNonEmptyString((dOv as any)?.badge, slide.badge) ?? slide.badge,
         buttonText: pickNonEmptyString(dOv?.buttonText, sOv?.buttonText) ?? slide.buttonText,
         link: pickNonEmptyString(dOv?.link, sOv?.link, slide.link) ?? slide.link,
+        secondaryCtaLabel:
+          pickNonEmptyString((dOv as any)?.secondaryCtaLabel, slide.secondaryCtaLabel) ??
+          slide.secondaryCtaLabel,
+        secondaryCtaHref:
+          pickNonEmptyString((dOv as any)?.secondaryCtaHref, slide.secondaryCtaHref) ??
+          slide.secondaryCtaHref,
+        alt: pickNonEmptyString((dOv as any)?.alt, slide.alt) ?? slide.alt,
         desktopImage: pickNonEmptyString(dOv?.desktopImage, sOv?.desktopImage, slide.desktopImage) ?? slide.desktopImage,
         mobileImage: pickNonEmptyString(dOv?.mobileImage, sOv?.mobileImage, slide.mobileImage) ?? slide.mobileImage,
       };

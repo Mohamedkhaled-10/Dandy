@@ -27,6 +27,7 @@ const currentYear = new Date().getFullYear();
   class="dandy-footer"
   id="site-footer"
   dir={dir}
+  data-christmas-snow-surface="footer"
   aria-label={t(locale, 'footer.regionLabel')}
 >
   <div class="dandy-footer-container">
@@ -168,7 +169,7 @@ const currentYear = new Date().getFullYear();
     width: 100%;
     background-color: var(--dandy-bg-dark);
     color: var(--dandy-ink-inverse);
-    border-top: 1px solid rgba(250, 248, 246, 0.08);
+    border-top: 3px solid var(--dandy-accent-primary);
     margin-top: clamp(56px, 7vw, 88px);
     font-family: var(--dandy-font-active-sans);
   }
@@ -263,7 +264,7 @@ const currentYear = new Date().getFullYear();
     margin: 0 0 16px 0;
     font-size: 0.9375rem;
     font-weight: 700;
-    color: #FFFFFF;
+    color: var(--dandy-accent-dusty);
   }
 
   .dandy-footer-list {
@@ -279,13 +280,13 @@ const currentYear = new Date().getFullYear();
     display: inline-block;
     font-size: 0.875rem;
     line-height: 1.55;
-    color: #CBC4BC;
+    color: #EAE0E4;
     text-decoration: none;
     transition: color var(--dandy-transition-fast);
   }
 
   .dandy-footer-list a:hover {
-    color: #FFFFFF;
+    color: var(--dandy-accent-dusty);
     text-decoration: underline;
     text-underline-offset: 4px;
   }

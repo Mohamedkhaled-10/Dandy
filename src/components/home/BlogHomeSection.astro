@@ -70,7 +70,7 @@ function getArticleDateLabel(article: Article): string {
   hidden={hidden || undefined}
 >
   <div class="dandy-container">
-    <header class="dandy-section-header" data-dandy-reveal>
+    <header class="dandy-section-header" data-christmas-snow-surface="heading" data-dandy-reveal>
       <div class="dandy-section-titles">
         <p class="dandy-section-kicker" data-blog-kicker dir="auto">{resolvedHeader.kicker}</p>
         <h2 id="home-blog-heading" class="dandy-section-heading" data-blog-title dir="auto">
@@ -267,12 +267,13 @@ function getArticleDateLabel(article: Article): string {
     gap: 4px;
     font-size: var(--dandy-text-xs);
     font-weight: 700;
-    color: var(--dandy-ink-primary);
+    color: var(--dandy-accent-text);
     text-decoration: none;
+    transition: color var(--dandy-transition-fast);
   }
 
   .dandy-blog-home-card:hover .dandy-blog-home-link {
-    color: var(--dandy-accent-text);
+    color: var(--dandy-accent-primary);
   }
 
   @media (max-width: 960px) {

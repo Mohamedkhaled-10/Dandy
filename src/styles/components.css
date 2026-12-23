@@ -79,24 +79,25 @@
 }
 
 .dandy-btn--editorial {
-  background-color: var(--dandy-ink-primary);
-  color: var(--dandy-ink-inverse);
+  background-color: var(--dandy-accent-primary);
+  color: #FFFFFF;
 }
 
 .dandy-btn--editorial:hover:not(:disabled) {
-  background-color: var(--dandy-plum-ink);
-  color: var(--dandy-ink-inverse);
+  background-color: var(--dandy-accent-hover);
+  color: #FFFFFF;
 }
 
 .dandy-btn--outline {
   background-color: transparent;
-  border-color: var(--dandy-border-default);
+  border-color: var(--dandy-accent-dusty);
   color: var(--dandy-ink-primary);
 }
 
 .dandy-btn--outline:hover:not(:disabled) {
-  border-color: var(--dandy-ink-primary);
-  background-color: var(--dandy-bg-editorial);
+  border-color: var(--dandy-accent-primary);
+  background-color: var(--dandy-accent-soft);
+  color: var(--dandy-accent-text);
 }
 
 /* ============================================================================
@@ -157,7 +158,7 @@
 }
 
 .dandy-toast--error {
-  border-color: #F4C7D2;
+  border-color: var(--dandy-border-accent);
 }
 
 .dandy-toast--error .dandy-toast__indicator {

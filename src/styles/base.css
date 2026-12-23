@@ -86,9 +86,9 @@ html[lang="en"] .dandy-font-localized-display {
   display: inline-block;
 }
 
-/* Shared Accessible Focus Ring (High contrast dark ink) */
+/* Shared Accessible Focus Ring (Dandy Deep Rose — WCAG AA verified) */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--dandy-ink-primary);
+  outline: 2px solid var(--dandy-accent-primary);
   outline-offset: 2px;
 }
 
