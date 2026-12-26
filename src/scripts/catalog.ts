@@ -10,6 +10,10 @@ import { isProductSoldOut, resolveProductPricing } from './product-card';
 import type { Locale } from '../i18n/types';
 import { EN_CATEGORY_CONTENT } from '../i18n/content/en/categories';
 import { EN_PRODUCT_CONTENT } from '../i18n/content/en/products';
+import {
+  resolveEffectiveEnglishContent,
+  resolveEnglishProductNameSafe,
+} from '../utils/product-localization';
 
 export type CatalogSortOption = 'default' | 'price-asc' | 'price-desc' | 'name-asc';
 export type CatalogPriceRange = 'all' | 'under-150' | '150-300' | 'over-300';
@@ -263,7 +267,8 @@ export function buildCatalogItemMeta(
   const categorySlug = getCategorySlugForProduct({ id: product.id, category: product.category });
   const taxonomy = getCategoryBySlug(categorySlug);
   const enCat = EN_CATEGORY_CONTENT[categorySlug];
-  const enProd = product.id ? EN_PRODUCT_CONTENT[product.id] : undefined;
+  const staticEnProd = product.id ? EN_PRODUCT_CONTENT[product.id] : undefined;
+  const effectiveEn = resolveEffectiveEnglishContent(product, staticEnProd);
 
   const categoryLabelAr =
     locale === 'en'
@@ -271,15 +276,18 @@ export function buildCatalogItemMeta(
       : taxonomy
         ? taxonomy.arabicName
         : 'العناية الطبيعية';
-  const localizedName = locale === 'en' ? enProd?.name || product.name || '' : product.name || '';
+  const localizedName =
+    locale === 'en'
+      ? resolveEnglishProductNameSafe(product, staticEnProd).name
+      : product.name || '';
   const pricing = resolveProductPricing(product, pinkFridayPricing);
   const soldOut = isProductSoldOut(product);
 
   const searchParts = [
     localizedName,
     product.name || '',
-    enProd?.shortDescription || '',
-    enProd?.description || '',
+    effectiveEn.shortDescription || '',
+    effectiveEn.description || '',
     categoryLabelAr,
     enCat?.name || '',
     taxonomy?.arabicName || '',

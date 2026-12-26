@@ -2042,20 +2042,49 @@ export const EN_PRODUCT_SUMMARY_MAP: Readonly<Record<string, ClientProductLocali
 export function resolveClientLocalizedProductName(
   productId: string | undefined | null,
   fallbackName: string,
-  locale: 'ar' | 'en'
+  locale: 'ar' | 'en',
+  dynamicEnName?: string | null
 ): string {
-  if (locale !== 'en' || !productId) return fallbackName;
-  const cleanId = String(productId).split('::')[0];
-  return EN_PRODUCT_SUMMARY_MAP[cleanId]?.name || fallbackName;
+  if (locale !== 'en') return fallbackName;
+  if (
+    typeof dynamicEnName === 'string' &&
+    dynamicEnName.trim() &&
+    !/[\u0600-\u06FF]/.test(dynamicEnName) &&
+    !/\[untranslated:/i.test(dynamicEnName)
+  ) {
+    return dynamicEnName.trim();
+  }
+  if (productId) {
+    const cleanId = String(productId).split('::')[0];
+    if (EN_PRODUCT_SUMMARY_MAP[cleanId]?.name) {
+      return EN_PRODUCT_SUMMARY_MAP[cleanId].name;
+    }
+  }
+  if (
+    typeof fallbackName === 'string' &&
+    fallbackName.trim() &&
+    !/[\u0600-\u06FF]/.test(fallbackName) &&
+    !/\[untranslated:/i.test(fallbackName)
+  ) {
+    return fallbackName.trim();
+  }
+  return 'Dandy Cosmetics Product';
 }
 
 export function resolveClientLocalizedVariantName(
   productId: string | undefined | null,
   variantId: string | undefined | null,
   fallbackName: string,
-  locale: 'ar' | 'en'
+  locale: 'ar' | 'en',
+  dynamicVariantLabels?: Record<string, string> | null
 ): string {
   if (locale !== 'en') return fallbackName;
+  if (variantId && dynamicVariantLabels && dynamicVariantLabels[variantId]) {
+    const dynLabel = dynamicVariantLabels[variantId].trim();
+    if (dynLabel && !/[\u0600-\u06FF]/.test(dynLabel) && !/\[untranslated:/i.test(dynLabel)) {
+      return dynLabel;
+    }
+  }
   const cleanId = productId ? String(productId).split('::')[0] : '';
   if (cleanId && variantId && EN_PRODUCT_SUMMARY_MAP[cleanId]?.variantLabels[variantId]) {
     return EN_PRODUCT_SUMMARY_MAP[cleanId].variantLabels[variantId];
@@ -2084,5 +2113,13 @@ export function resolveClientLocalizedVariantName(
   };
   if (variantId && commonVariantMap[variantId]) return commonVariantMap[variantId];
   if (fallbackName && commonVariantMap[fallbackName.trim()]) return commonVariantMap[fallbackName.trim()];
-  return fallbackName;
+  if (
+    typeof fallbackName === 'string' &&
+    fallbackName.trim() &&
+    !/[\u0600-\u06FF]/.test(fallbackName) &&
+    !/\[untranslated:/i.test(fallbackName)
+  ) {
+    return fallbackName.trim();
+  }
+  return 'Scent Option';
 }

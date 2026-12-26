@@ -168,7 +168,15 @@ export function initProductDetailPage(): void {
     if (variantsSummaryEl) {
       if (selectedVariants.length > 0) {
         const namesText = selectedVariants
-          .map((v) => resolveClientLocalizedVariantName(product.id, v.id, v.name, locale))
+          .map((v) =>
+            resolveClientLocalizedVariantName(
+              product.id,
+              v.id,
+              v.name,
+              locale,
+              product.localizedContent?.en?.variantLabels
+            )
+          )
           .join(isEn ? ', ' : '، ');
         variantsSummaryEl.textContent = isEn ? `Selected: ${namesText}` : `المختار: ${namesText}`;
         variantsSummaryEl.classList.add('is-selected');
@@ -292,14 +300,33 @@ export function initProductDetailPage(): void {
         addBtn.classList.add('is-added');
         if (labelEl) labelEl.textContent = isEn ? 'Added to Bag' : 'تمت الإضافة للسلة';
 
-        const displayName = resolveClientLocalizedProductName(product.id, product.name, locale);
+        const displayName = resolveClientLocalizedProductName(
+          product.id,
+          product.name,
+          locale,
+          product.localizedContent?.en?.name
+        );
         const displayVariantText =
           Array.isArray(built.item.selectedVariants) && built.item.selectedVariants.length > 0
             ? built.item.selectedVariants
-                .map((sv: any) => resolveClientLocalizedVariantName(product.id, sv.id, sv.name, locale))
+                .map((sv: any) =>
+                  resolveClientLocalizedVariantName(
+                    product.id,
+                    sv.id,
+                    sv.name,
+                    locale,
+                    product.localizedContent?.en?.variantLabels
+                  )
+                )
                 .join(isEn ? ', ' : '، ')
             : built.item.variantName
-              ? resolveClientLocalizedVariantName(product.id, built.item.variantId, built.item.variantName, locale)
+              ? resolveClientLocalizedVariantName(
+                  product.id,
+                  built.item.variantId,
+                  built.item.variantName,
+                  locale,
+                  product.localizedContent?.en?.variantLabels
+                )
               : '';
         const variantSuffix = displayVariantText ? ` (${displayVariantText})` : '';
         showToast(

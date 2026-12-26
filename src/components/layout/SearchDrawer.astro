@@ -327,8 +327,25 @@ const searchI18n = {
       Object.keys(data).forEach(function (k) {
         const p = data[k];
         if (!p || !p.name || p.isHidden) return;
+        const dynEnName =
+          p.localizedContent &&
+          p.localizedContent.en &&
+          typeof p.localizedContent.en.name === 'string'
+            ? p.localizedContent.en.name.trim()
+            : '';
         const enEntry = searchI18n.isEnglish ? enMap[k] : null;
-        const displayName = (enEntry && enEntry.name) ? enEntry.name : p.name;
+        const isValidEn = function (val) {
+          return val && !/[\u0600-\u06FF]/.test(val) && !/\[untranslated:/i.test(val);
+        };
+        const displayName = searchI18n.isEnglish
+          ? isValidEn(dynEnName)
+            ? dynEnName
+            : enEntry && isValidEn(enEntry.name)
+              ? enEntry.name
+              : isValidEn(p.name)
+                ? p.name
+                : 'Dandy Cosmetics Product'
+          : p.name;
         const displayCategory = (enEntry && enEntry.category) ? enEntry.category : (p.category || '');
 
         const nameLower = String(displayName).toLowerCase();

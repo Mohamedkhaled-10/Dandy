@@ -130,22 +130,27 @@ const localizedProductView =
   product && !isNotFound ? resolveLocalizedProduct(product, locale) : null;
 
 // 6. SEO & Structured Data
+const hasValidEnTranslation = isEn
+  ? Boolean(localizedProductView?.localization.hasTranslation)
+  : true;
+
 const productName =
   localizedProductView?.localization.content.name ||
-  product?.name ||
-  (isEn ? 'Product Unavailable' : 'المنتج غير متوفر');
+  (isEn ? 'Dandy Cosmetics Product' : product?.name || 'المنتج غير متوفر');
 
 const pageTitle =
   product && !isNotFound
     ? isEn
-      ? `${productName} | Dandy Cosmetics`
+      ? localizedProductView?.localization.content.seoTitle ||
+        `${productName} | Dandy Cosmetics`
       : `${product.name} | داندي كوزمتكس - Dandy Cosmetics`
     : isEn
       ? 'Product Not Found (404) | Dandy Cosmetics'
       : 'المنتج غير موجود (404) | داندي كوزمتكس';
 
 const rawSourceDesc = isEn
-  ? localizedProductView?.localization.content.shortDescription ||
+  ? localizedProductView?.localization.content.seoDescription ||
+    localizedProductView?.localization.content.shortDescription ||
     localizedProductView?.localization.content.description ||
     ''
   : product?.description || '';
@@ -632,10 +637,15 @@ const SECTION_ICONS: Record<string, 'book-open' | 'sparkles' | 'leaf' | 'check-c
   title={pageTitle}
   description={metaDescription}
   canonical={canonicalUrl}
-  robots={isNotFound ? 'noindex, nofollow' : 'index, follow'}
+  robots={isNotFound || (isEn && !hasValidEnTranslation) ? 'noindex, nofollow' : 'index, follow'}
   counterpartAvailability={
     product && !isNotFound
-      ? { targetEntityExists: true, targetSlug: product.resolvedSlug }
+      ? {
+          targetEntityExists: isEn
+            ? true
+            : resolveLocalizedProduct(product, 'en').localization.hasTranslation,
+          targetSlug: product.resolvedSlug,
+        }
       : { targetEntityExists: false }
   }
 >

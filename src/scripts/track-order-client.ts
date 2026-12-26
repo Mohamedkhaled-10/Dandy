@@ -221,9 +221,13 @@ export function initTrackOrderPage(): void {
     if (resCustPhone) resCustPhone.textContent = String(order.phone || '—');
 
     const govLabel = order.governorate ? getGovernorateLabel(order.governorate, locale) : '';
+    const orderArea = String(order.area || order.shipping?.area || '').trim();
     const loc = isEn
-      ? [order.city, govLabel ? `${govLabel} Governorate` : ''].filter(Boolean).join(', ')
-      : [order.city, govLabel].filter(Boolean).join('، محافظة ');
+      ? [orderArea, order.city, govLabel ? `${govLabel} Governorate` : ''].filter(Boolean).join(', ')
+      : [
+          [orderArea, order.city].filter(Boolean).join('، '),
+          govLabel ? `محافظة ${govLabel}` : '',
+        ].filter(Boolean).join('، ');
     if (resCustLocation) resCustLocation.textContent = loc || '—';
     if (resCustAddress) resCustAddress.textContent = String(order.address || '—');
 

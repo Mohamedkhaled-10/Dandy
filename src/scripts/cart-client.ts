@@ -35,6 +35,14 @@ import {
   type CheckoutFieldKey,
   type RecentLookupEntry,
 } from './purchase-flow';
+import {
+  getCartShippingNotice,
+  getShippingAreasForCity,
+  getShippingCitiesForGovernorate,
+  normalizeArabicZoneText,
+  normalizeCityForMatch,
+  type ShippingZoneRecord,
+} from '../utils/shipping-zones';
 
 function getRuntimeLocale(): 'ar' | 'en' {
   if (typeof document !== 'undefined') {
@@ -147,6 +155,37 @@ export function initCartCheckoutPage(): void {
   const subtotalValSummary2 = document.getElementById('subtotalValSummary2');
   const shippingCostSummary2 = document.getElementById('shippingCostSummary2');
   const grandTotalSummaryValue2 = document.getElementById('grandTotalSummaryValue2');
+
+  const cartShippingZonesNotice = document.getElementById('cartShippingZonesNotice');
+  const cartShippingNoticeTitle = document.getElementById('cartShippingNoticeTitle');
+  const cartShippingNoticeText = document.getElementById('cartShippingNoticeText');
+
+  const fCitySelect = document.getElementById('f-city-select') as HTMLSelectElement | null;
+  const fCityInput = document.getElementById('f-city') as HTMLInputElement | null;
+  const fAreaWrap = document.getElementById('f-area-wrap');
+  const fAreaSearch = document.getElementById('f-area-search') as HTMLInputElement | null;
+  const fAreaSelect = document.getElementById('f-area') as HTMLSelectElement | null;
+  const fAreaCustom = document.getElementById('f-area-custom') as HTMLInputElement | null;
+  const fAreaHint = document.getElementById('f-area-hint');
+
+  const OTHER_CITY_VALUE = '__other_city__';
+  const OTHER_AREA_VALUE = '__other_area__';
+
+  const shippingZonesPayload: { loadFailed: boolean; zones: ShippingZoneRecord[] } = (() => {
+    try {
+      const raw = document.getElementById('shippingZonesData')?.textContent || '{}';
+      const parsed = JSON.parse(raw);
+      return {
+        loadFailed: Boolean(parsed?.loadFailed),
+        zones: Array.isArray(parsed?.zones) ? parsed.zones : [],
+      };
+    } catch {
+      return { loadFailed: true, zones: [] };
+    }
+  })();
+
+  let selectedAreaId = '';
+  let selectedAreaName = '';
 
   const revCustName = document.getElementById('revCustName');
   const revCustPhone = document.getElementById('revCustPhone');
@@ -326,20 +365,196 @@ export function initCartCheckoutPage(): void {
     recSection.hidden = recGrid.children.length === 0;
   }
 
+  function populateAreaSelectOptions(gov: string, city: string, searchQuery = '', preserveAreaId = ''): void {
+    if (!fAreaSelect) return;
+    const allAreas = getShippingAreasForCity(shippingZonesPayload.zones, gov, city);
+    const normQuery = normalizeArabicZoneText(searchQuery);
+    const filtered = normQuery
+      ? allAreas.filter((z) => normalizeArabicZoneText(z.area).includes(normQuery))
+      : allAreas;
+
+    const currentValue = preserveAreaId || fAreaSelect.value;
+    fAreaSelect.innerHTML = '';
+
+    const placeholderOpt = document.createElement('option');
+    placeholderOpt.value = '';
+    placeholderOpt.textContent = isEn ? '-- Select your area --' : '-- اختاري منطقتكِ --';
+    fAreaSelect.appendChild(placeholderOpt);
+
+    filtered.forEach((zone) => {
+      const opt = document.createElement('option');
+      opt.value = zone.id;
+      opt.textContent = isEn
+        ? `${zone.area} — EGP ${zone.shippingFee}`
+        : `${zone.area} — ${zone.shippingFee} ج.م`;
+      opt.dataset.areaName = zone.area;
+      fAreaSelect.appendChild(opt);
+    });
+
+    const otherOpt = document.createElement('option');
+    otherOpt.value = OTHER_AREA_VALUE;
+    otherOpt.textContent = isEn
+      ? 'Other area (not listed — standard governorate rate)'
+      : 'منطقة أخرى غير مدرجة بالقائمة (يُطبق سعر المحافظة)';
+    fAreaSelect.appendChild(otherOpt);
+
+    if (currentValue === OTHER_AREA_VALUE) {
+      fAreaSelect.value = OTHER_AREA_VALUE;
+    } else if (currentValue && filtered.some((z) => z.id === currentValue)) {
+      fAreaSelect.value = currentValue;
+    } else if (currentValue && allAreas.some((z) => z.id === currentValue) && !normQuery) {
+      fAreaSelect.value = currentValue;
+    }
+  }
+
+  function updateAreaHint(cityHasZones: boolean): void {
+    if (!fAreaHint) return;
+    if (!cityHasZones) {
+      fAreaHint.textContent = '';
+      fAreaHint.classList.remove('is-unlisted');
+      return;
+    }
+    const selVal = fAreaSelect?.value || '';
+    if (selVal === OTHER_AREA_VALUE) {
+      fAreaHint.textContent = isEn
+        ? 'This area is outside the listed special-rate zones, so the standard governorate shipping rate applies.'
+        : 'هذه المنطقة خارج القائمة المخصصة، لذا يُطبق عليها سعر الشحن الأساسي للمحافظة.';
+      fAreaHint.classList.add('is-unlisted');
+      return;
+    }
+    if (selectedAreaId && selectedAreaName) {
+      const zone = shippingZonesPayload.zones.find((z) => z.id === selectedAreaId);
+      if (zone) {
+        fAreaHint.textContent = isEn
+          ? `Special delivery rate confirmed for ${zone.area}: EGP ${zone.shippingFee}.`
+          : `تم تأكيد سعر التوصيل الخاص لمنطقة ${zone.area}: ${zone.shippingFee} جنيهًا.`;
+        fAreaHint.classList.remove('is-unlisted');
+        return;
+      }
+    }
+    fAreaHint.textContent = isEn
+      ? 'Choose your area from the list to confirm the special Mansoura delivery rate.'
+      : 'اختاري منطقتكِ من القائمة لتأكيد سعر التوصيل الخاص داخل المنصورة.';
+    fAreaHint.classList.remove('is-unlisted');
+  }
+
+  function syncCityAndAreaControls(options: { resetArea?: boolean; presetCity?: string; presetArea?: string } = {}): void {
+    const fGov = document.getElementById('f-gov') as HTMLSelectElement | null;
+    const gov = fGov?.value || '';
+    const customCities = shippingZonesPayload.loadFailed
+      ? []
+      : getShippingCitiesForGovernorate(shippingZonesPayload.zones, gov);
+
+    if (options.resetArea) {
+      selectedAreaId = '';
+      selectedAreaName = '';
+      if (fAreaSearch) fAreaSearch.value = '';
+      if (fAreaSelect) fAreaSelect.value = '';
+      if (fAreaCustom) {
+        fAreaCustom.value = '';
+        fAreaCustom.hidden = true;
+      }
+    }
+
+    if (customCities.length > 0 && fCitySelect && fCityInput) {
+      fCitySelect.innerHTML = '';
+      const pickOpt = document.createElement('option');
+      pickOpt.value = '';
+      pickOpt.textContent = isEn ? '-- Select City --' : '-- اختاري المدينة / المركز --';
+      fCitySelect.appendChild(pickOpt);
+
+      customCities.forEach((cityName) => {
+        const opt = document.createElement('option');
+        opt.value = cityName;
+        opt.textContent = cityName;
+        fCitySelect.appendChild(opt);
+      });
+
+      const otherCityOpt = document.createElement('option');
+      otherCityOpt.value = OTHER_CITY_VALUE;
+      otherCityOpt.textContent = isEn ? 'Other city / center' : 'مدينة / مركز آخر';
+      fCitySelect.appendChild(otherCityOpt);
+
+      const cityToMatch = options.presetCity !== undefined ? options.presetCity : fCityInput.value.trim();
+      const matchedCity = cityToMatch
+        ? customCities.find((c) => normalizeCityForMatch(c) === normalizeCityForMatch(cityToMatch))
+        : '';
+
+      fCitySelect.hidden = false;
+      if (matchedCity) {
+        fCitySelect.value = matchedCity;
+        fCityInput.value = matchedCity;
+        fCityInput.hidden = true;
+      } else if (cityToMatch) {
+        fCitySelect.value = OTHER_CITY_VALUE;
+        fCityInput.value = cityToMatch;
+        fCityInput.hidden = false;
+      } else {
+        fCitySelect.value = '';
+        fCityInput.value = '';
+        fCityInput.hidden = true;
+      }
+    } else {
+      if (fCitySelect) {
+        fCitySelect.hidden = true;
+        fCitySelect.innerHTML = '';
+      }
+      if (fCityInput) {
+        fCityInput.hidden = false;
+        if (options.presetCity !== undefined) fCityInput.value = options.presetCity;
+      }
+    }
+
+    const activeCity = fCityInput?.value.trim() || '';
+    const cityAreas = shippingZonesPayload.loadFailed
+      ? []
+      : getShippingAreasForCity(shippingZonesPayload.zones, gov, activeCity);
+
+    if (cityAreas.length > 0 && fAreaWrap && fAreaSelect) {
+      fAreaWrap.hidden = false;
+      if (options.presetArea) {
+        const normPreset = normalizeArabicZoneText(options.presetArea);
+        const match = cityAreas.find((z) => normalizeArabicZoneText(z.area) === normPreset);
+        if (match) {
+          selectedAreaId = match.id;
+          selectedAreaName = match.area;
+        }
+      }
+      populateAreaSelectOptions(gov, activeCity, fAreaSearch?.value || '', selectedAreaId);
+      if (fAreaCustom) {
+        fAreaCustom.hidden = fAreaSelect.value !== OTHER_AREA_VALUE;
+      }
+      updateAreaHint(true);
+    } else {
+      if (fAreaWrap) fAreaWrap.hidden = true;
+      if (fAreaCustom) {
+        fAreaCustom.hidden = true;
+        fAreaCustom.value = '';
+      }
+      selectedAreaId = '';
+      selectedAreaName = '';
+      updateAreaHint(false);
+    }
+  }
+
   function getFormInputValues() {
     const fName = document.getElementById('f-name') as HTMLInputElement | null;
     const fPhone = document.getElementById('f-phone') as HTMLInputElement | null;
     const fEmail = document.getElementById('f-email') as HTMLInputElement | null;
     const fGov = document.getElementById('f-gov') as HTMLSelectElement | null;
-    const fCity = document.getElementById('f-city') as HTMLInputElement | null;
     const fAddress = document.getElementById('f-address') as HTMLInputElement | null;
+
+    const customAreaText =
+      fAreaSelect?.value === OTHER_AREA_VALUE ? (fAreaCustom?.value || '').trim() : '';
 
     return {
       name: fName?.value || '',
       phone: fPhone?.value || '',
       email: fEmail?.value || '',
       governorate: fGov?.value || '',
-      city: fCity?.value || '',
+      city: fCityInput?.value || '',
+      area: selectedAreaId ? selectedAreaName : customAreaText,
+      areaId: selectedAreaId || '',
       address: fAddress?.value || '',
     };
   }
@@ -364,21 +579,65 @@ export function initCartCheckoutPage(): void {
     }
   }
 
+  function updateCartShippingNotice(quote: ReturnType<typeof calculateShippingQuote>): void {
+    if (!cartShippingZonesNotice || !cartShippingNoticeTitle || !cartShippingNoticeText) return;
+    const notice = getCartShippingNotice({
+      locale,
+      resolution: {
+        status: quote.status || 'missing_governorate',
+        governorate: quote.governorate,
+        city: quote.city || '',
+        area: quote.area || '',
+        hasGovernorate: quote.hasGovernorate,
+        isFreeShipping: quote.isFreeShipping,
+        isCustomZone: Boolean(quote.isCustomZone),
+        rateType: quote.rateType || 'governorate_default',
+        zoneId: quote.zoneId || null,
+        zone: null,
+        baseRate: quote.baseRate,
+        shippingFee: quote.shippingFee,
+        totalAmount: quote.totalAmount,
+        currency: 'EGP',
+      },
+      zones: shippingZonesPayload.zones,
+    });
+    cartShippingZonesNotice.hidden = !notice.show;
+    if (notice.show) {
+      cartShippingNoticeTitle.textContent = notice.title;
+      cartShippingNoticeText.textContent = notice.message;
+    }
+  }
+
   function updateSummaryTotals(): void {
     const subtotal = calculateCartSubtotal(cart);
-    const { governorate } = getFormInputValues();
-    const quote = calculateShippingQuote(subtotal, governorate);
+    const { governorate, city, area, areaId } = getFormInputValues();
+    const quote = calculateShippingQuote(subtotal, governorate, {
+      city,
+      area,
+      areaId,
+      zones: shippingZonesPayload.zones,
+      zonesLoadFailed: shippingZonesPayload.loadFailed,
+    });
 
     if (subtotalValSummary) subtotalValSummary.textContent = `${subtotal.toFixed(0)} ${currencyLabel}`;
     if (subtotalValSummary2) subtotalValSummary2.textContent = `${subtotal.toFixed(0)} ${currencyLabel}`;
-    if (grandTotalSummaryValue1) grandTotalSummaryValue1.textContent = `${subtotal.toFixed(0)} ${currencyLabel}`;
+
+    const hasResolvedFee = quote.hasGovernorate && quote.shippingFee !== null;
+    if (grandTotalSummaryValue1) {
+      grandTotalSummaryValue1.textContent = `${(hasResolvedFee ? quote.totalAmount : subtotal).toFixed(0)} ${currencyLabel}`;
+    }
 
     if (shippingCostSummary1) {
       if (quote.isFreeShipping) {
         shippingCostSummary1.textContent = isEn ? 'Free Shipping' : 'شحن مجاني';
         shippingCostSummary1.className = 'dandy-sum-value dandy-sum-value--free';
+      } else if (hasResolvedFee) {
+        shippingCostSummary1.textContent = `${quote.shippingFee} ${currencyLabel}`;
+        shippingCostSummary1.className = 'dandy-sum-value dandy-tabular';
       } else {
-        shippingCostSummary1.textContent = isEn ? 'Calculated at checkout' : 'تُحدد عند اختيار المحافظة';
+        shippingCostSummary1.textContent = isEn
+          ? 'Calculated after selecting your address'
+          : 'سيتم تحديد رسوم التوصيل بعد اختيار عنوانك.';
         shippingCostSummary1.className = 'dandy-sum-value dandy-sum-value--muted';
       }
     }
@@ -390,13 +649,15 @@ export function initCartCheckoutPage(): void {
           shippingCostSummary2.className = 'dandy-sum-value dandy-sum-value--free';
         } else {
           shippingCostSummary2.textContent = `${quote.shippingFee} ${currencyLabel}`;
-          shippingCostSummary2.className = 'dandy-sum-value';
+          shippingCostSummary2.className = 'dandy-sum-value dandy-tabular';
         }
       } else if (quote.isFreeShipping) {
         shippingCostSummary2.textContent = isEn ? 'Free Shipping' : 'شحن مجاني';
         shippingCostSummary2.className = 'dandy-sum-value dandy-sum-value--free';
       } else {
-        shippingCostSummary2.textContent = isEn ? 'Select a governorate to calculate' : 'اختاري المحافظة لحساب الشحن';
+        shippingCostSummary2.textContent = isEn
+          ? 'Calculated after selecting your address'
+          : 'سيتم تحديد رسوم التوصيل بعد اختيار عنوانك.';
         shippingCostSummary2.className = 'dandy-sum-value dandy-sum-value--muted';
       }
     }
@@ -406,6 +667,7 @@ export function initCartCheckoutPage(): void {
     }
 
     updateFreeShippingBanner(subtotal);
+    updateCartShippingNotice(quote);
   }
 
   function renderCartItems(): void {
@@ -752,16 +1014,23 @@ export function initCartCheckoutPage(): void {
 
     const { sanitized } = validation;
     const subtotal = calculateCartSubtotal(cart);
-    const quote = calculateShippingQuote(subtotal, sanitized.governorate);
+    const quote = calculateShippingQuote(subtotal, sanitized.governorate, {
+      city: sanitized.city,
+      area: sanitized.area,
+      areaId: sanitized.areaId,
+      zones: shippingZonesPayload.zones,
+      zonesLoadFailed: shippingZonesPayload.loadFailed,
+    });
 
     if (revCustName) revCustName.textContent = sanitized.name;
     if (revCustPhone) revCustPhone.textContent = sanitized.phone;
     if (revCustEmail) revCustEmail.textContent = sanitized.email || (isEn ? 'Not provided' : 'لا يوجد');
     if (revCustLocation) {
       const govText = getGovernorateLabel(sanitized.governorate, locale);
+      const areaPrefix = sanitized.area ? (isEn ? `${sanitized.area}, ` : `${sanitized.area}، `) : '';
       revCustLocation.textContent = isEn
-        ? `${sanitized.city}, ${govText} Governorate`
-        : `${sanitized.city}، محافظة ${govText}`;
+        ? `${areaPrefix}${sanitized.city}, ${govText} Governorate`
+        : `${areaPrefix}${sanitized.city}، محافظة ${govText}`;
     }
     if (revCustAddress) revCustAddress.textContent = sanitized.address;
 
@@ -995,6 +1264,12 @@ export function initCartCheckoutPage(): void {
     if (cityInput && addr.city) cityInput.value = addr.city;
     if (addrInput && addr.address) addrInput.value = addr.address;
 
+    syncCityAndAreaControls({
+      resetArea: true,
+      presetCity: addr.city || '',
+      presetArea: addr.area || '',
+    });
+
     clearFieldError('governorate');
     clearFieldError('city');
     clearFieldError('address');
@@ -1016,6 +1291,7 @@ export function initCartCheckoutPage(): void {
       if (govInput) govInput.value = '';
       if (cityInput) cityInput.value = '';
       if (addrInput) addrInput.value = '';
+      syncCityAndAreaControls({ resetArea: true });
       updateSummaryTotals();
     }
   }
@@ -1139,6 +1415,62 @@ export function initCartCheckoutPage(): void {
 
   document.getElementById('f-gov')?.addEventListener('change', () => {
     clearFieldError('governorate');
+    syncCityAndAreaControls({ resetArea: true, presetCity: '' });
+    updateSummaryTotals();
+  });
+
+  fCitySelect?.addEventListener('change', () => {
+    clearFieldError('city');
+    const picked = fCitySelect.value;
+    if (picked === OTHER_CITY_VALUE) {
+      if (fCityInput) {
+        fCityInput.value = '';
+        fCityInput.hidden = false;
+        fCityInput.focus();
+      }
+      selectedAreaId = '';
+      selectedAreaName = '';
+      if (fAreaWrap) fAreaWrap.hidden = true;
+      updateAreaHint(false);
+    } else {
+      if (fCityInput) {
+        fCityInput.value = picked;
+        fCityInput.hidden = true;
+      }
+      syncCityAndAreaControls({ resetArea: true, presetCity: picked });
+    }
+    updateSummaryTotals();
+  });
+
+  fAreaSearch?.addEventListener('input', () => {
+    const gov = (document.getElementById('f-gov') as HTMLSelectElement | null)?.value || '';
+    const city = fCityInput?.value.trim() || '';
+    populateAreaSelectOptions(gov, city, fAreaSearch.value, selectedAreaId);
+  });
+
+  fAreaSelect?.addEventListener('change', () => {
+    const val = fAreaSelect.value;
+    if (!val || val === OTHER_AREA_VALUE) {
+      selectedAreaId = '';
+      selectedAreaName = '';
+      if (fAreaCustom) {
+        fAreaCustom.hidden = val !== OTHER_AREA_VALUE;
+        if (val !== OTHER_AREA_VALUE) fAreaCustom.value = '';
+      }
+    } else {
+      const matched = shippingZonesPayload.zones.find((z) => z.id === val);
+      selectedAreaId = matched ? matched.id : '';
+      selectedAreaName = matched ? matched.area : '';
+      if (fAreaCustom) {
+        fAreaCustom.hidden = true;
+        fAreaCustom.value = '';
+      }
+    }
+    updateAreaHint(Boolean(fAreaWrap && !fAreaWrap.hidden));
+    updateSummaryTotals();
+  });
+
+  fAreaCustom?.addEventListener('input', () => {
     updateSummaryTotals();
   });
 
@@ -1150,7 +1482,14 @@ export function initCartCheckoutPage(): void {
     ['f-address', 'address'],
   ];
   fieldBindingPairs.forEach(([id, key]) => {
-    document.getElementById(id)?.addEventListener('input', () => clearFieldError(key));
+    document.getElementById(id)?.addEventListener('input', () => {
+      clearFieldError(key);
+      if (key === 'city') {
+        selectedAreaId = '';
+        selectedAreaName = '';
+        updateSummaryTotals();
+      }
+    });
   });
 
   document.getElementById('addrModeSaved')?.addEventListener('change', () => toggleAddressMode('saved'));
@@ -1193,6 +1532,7 @@ export function initCartCheckoutPage(): void {
   window.applySavedAddress = applySavedAddress;
 
   // Initialize
+  syncCityAndAreaControls({ resetArea: false });
   reconcileCartWithCampaign();
   initCustomerCheckoutAddresses();
   renderCartItems();

@@ -208,7 +208,11 @@ export function initInvoicePage(): void {
     }
     if (custAddress) custAddress.textContent = String(order.address || '—');
     if (custGov) custGov.textContent = getGovernorateLabel(order.governorate, locale);
-    if (custCity) custCity.textContent = String(order.city || '—');
+    const invArea = String(order.area || order.shipping?.area || '').trim();
+    const invCity = String(order.city || '').trim();
+    if (custCity) {
+      custCity.textContent = [invCity, invArea].filter(Boolean).join(isEn ? ' - ' : ' — ') || '—';
+    }
 
     let calculatedSubtotal = 0;
     const products = Array.isArray(order.products) ? order.products : [];

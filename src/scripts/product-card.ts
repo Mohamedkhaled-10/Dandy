@@ -9,7 +9,8 @@ import type { CampaignPricingResult } from '../utils/pink-friday-server';
 import type { Locale } from '../i18n/types';
 import { buildLocalizedPath } from '../i18n/routes';
 import { EN_CATEGORY_CONTENT } from '../i18n/content/en/categories';
-import { EN_PRODUCT_SUMMARY_MAP } from '../i18n/content/en/products';
+import { EN_PRODUCT_CONTENT } from '../i18n/content/en/products';
+import { resolveEnglishProductNameSafe } from '../utils/product-localization';
 
 export const FALLBACK_PRODUCT_IMAGE = '/assets/images/logo.png';
 
@@ -206,7 +207,9 @@ export function resolveProductCardViewModel(
   const href = buildLocalizedPath(`/product/${encodeURIComponent(slug)}`, locale);
   const { slug: categorySlug, labelAr: categoryLabelAr } = resolveCategoryArabicLabel(product, locale);
   const localizedName =
-    locale === 'en' ? EN_PRODUCT_SUMMARY_MAP[product.id]?.name || product.name : product.name;
+    locale === 'en'
+      ? resolveEnglishProductNameSafe(product, EN_PRODUCT_CONTENT[product.id]).name
+      : product.name;
   const { url: imageUrl, isFallback: isFallbackImage } = resolveProductImage(product.image);
   const soldOut = isProductSoldOut(product);
   const hasVariants = requiresVariantSelection(product);

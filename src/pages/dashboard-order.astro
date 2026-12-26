@@ -333,6 +333,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             </tbody>
             <tfoot style="background: var(--color-surface-soft, #fcfcfc);">
               <tr>
+                <td colspan="3" style="text-align: left; font-weight: 700; color: var(--color-muted); font-size: 0.92rem;">مصاريف الشحن:</td>
+                <td id="md-shipping-fee" style="text-align: left; font-weight: 700; color: var(--color-primary); font-size: 0.95rem; white-space: nowrap;">0 EGP</td>
+              </tr>
+              <tr>
                 <td colspan="3" style="text-align: left; font-weight: 800; color: var(--color-primary);">إجمالي الطلب:</td>
                 <td id="md-grand-total" style="text-align: left; font-weight: 800; color: var(--color-blush); font-size: 1.1rem;">0 EGP</td>
               </tr>
@@ -864,7 +868,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           o.phone || '',
           o.governorate || '',
           o.city || '',
-          o.address || '',
+          `${(o.area || o.shipping?.area) ? `${o.area || o.shipping?.area} - ` : ''}${o.address || ''}`,
           prodsSummary,
           o.totalAmount ?? o.grandTotal ?? 0,
           normalizeStatus(o.status || ''),
@@ -990,7 +994,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       document.getElementById('md-phone').textContent = o.phone || 'غير متوفر';
       document.getElementById('md-email').textContent = o.email || 'غير متوفر';
       
-      const fullLocation = (o.governorate || '') + (o.city ? '، ' + o.city : '');
+      const orderArea = o.area || (o.shipping && o.shipping.area) || '';
+      const fullLocation = [o.governorate || '', o.city || '', orderArea].filter(Boolean).join('، ');
       document.getElementById('md-coords').textContent = fullLocation || '-';
       document.getElementById('md-address').textContent = o.address || 'لا يوجد تفاصيل للعنوان';
 
@@ -1122,12 +1127,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           itemsBody.appendChild(tr);
         });
         
-        const shippingFee = parseFloat(o.shippingFee) || 0;
+        const shippingFee = (o.shipping && typeof o.shipping.fee === 'number')
+          ? o.shipping.fee
+          : (parseFloat(o.shippingFee) || 0);
+        const shippingFeeEl = document.getElementById('md-shipping-fee');
+        if (shippingFeeEl) {
+          shippingFeeEl.textContent = shippingFee === 0
+            ? 'شحن مجاني'
+            : `${currencyFormatter.format(shippingFee)} ج.م`;
+        }
         const finalTotal = (parseFloat(o.totalAmount) || (calculatedTotal + shippingFee));
         grandTotalEl.textContent = currencyFormatter.format(finalTotal) + ' ج.م';
 
       } else {
         itemsBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--color-muted); padding: 20px;">السلة خالية من المنتجات أو غير متوفرة.</td></tr>';
+        const shippingFeeEl = document.getElementById('md-shipping-fee');
+        if (shippingFeeEl) shippingFeeEl.textContent = '0 ج.م';
         grandTotalEl.textContent = '0 ج.م';
       }
 

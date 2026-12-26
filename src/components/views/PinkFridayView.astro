@@ -129,7 +129,9 @@ if (status === 'active' && campaignCollectionsList.length > 0) {
 
       const localizedProd = isEn ? resolveLocalizedProduct(prod, 'en') : null;
       const localizedName = localizedProd ? localizedProd.localization.content.name : prod.name;
-      const variantLabels = isEn ? EN_PRODUCT_CONTENT[prod.id]?.variantLabels : undefined;
+      const variantLabels = isEn
+        ? localizedProd?.localization.content.variantLabels || EN_PRODUCT_CONTENT[prod.id]?.variantLabels
+        : undefined;
 
       const rawScents = (prod as any).scents;
       const variantList = Array.isArray(rawScents) && rawScents.length > 0
@@ -139,7 +141,9 @@ if (status === 'active' && campaignCollectionsList.length > 0) {
       const cleanScents = variantList.map((s: any) => {
         const sId = typeof s === 'object' ? String(s.id || s.name) : String(s);
         const sRawName = typeof s === 'object' ? String(s.name || s.id) : String(s);
-        const translatedName = isEn ? variantLabels?.[sId] || sRawName : sRawName;
+        const translatedName = isEn
+          ? variantLabels?.[sId] || (!/[\u0600-\u06FF]/.test(sRawName) ? sRawName : 'Scent Option')
+          : sRawName;
         return {
           id: sId,
           name: translatedName,

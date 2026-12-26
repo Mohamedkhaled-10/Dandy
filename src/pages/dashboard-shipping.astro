@@ -1,0 +1,1079 @@
+---
+// src/pages/dashboard-shipping.astro
+// Dandy Cosmetics — Shipping Zones & Regional Delivery Rates Management
+// Uses strictly authenticated /api/shipping-zones/admin API (never open browser RTDB writes).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { GOVERNORATES } from '../scripts/purchase-flow';
+---
+
+<BaseLayout
+  title="مناطق وأسعار التوصيل (Shipping Zones & Rates) | Dandy Operations"
+  description="إدارة أسعار التوصيل حسب المحافظة والمدينة والمنطقة لمتجر داندي"
+  robots="noindex, nofollow"
+  showHeader={false}
+  showFooter={false}
+  showDashboardNav={true}
+>
+  <slot name="head" slot="head">
+    <style is:global>
+      :root {
+        --sz-bg: #FCF8F7;
+        --sz-surface: #FFFFFF;
+        --sz-blush: #F7E8ED;
+        --sz-border: #DED1D6;
+        --sz-border-rose: #E9B8C7;
+        --sz-ink: #2D2428;
+        --sz-muted: #75666D;
+        --sz-rose: #A83F63;
+        --sz-berry: #7A2948;
+        --sz-green: #166534;
+        --sz-green-bg: #DCFCE7;
+        --sz-red: #B91C1C;
+        --sz-red-bg: #FEF2F2;
+      }
+
+      body {
+        background: var(--sz-bg);
+        color: var(--sz-ink);
+      }
+
+      .sz-wrap {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 24px 20px 80px;
+        font-family: 'Cairo', 'Alexandria', sans-serif;
+        direction: rtl;
+      }
+
+      .sz-header {
+        background: var(--sz-surface);
+        border: 1px solid var(--sz-border);
+        border-top: 3px solid var(--sz-rose);
+        border-radius: 12px;
+        padding: 20px 24px;
+        margin-bottom: 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+
+      .sz-title-group h1 {
+        margin: 0 0 6px;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--sz-berry);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .sz-subtitle-badge {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--sz-blush);
+        color: var(--sz-berry);
+        border: 1px solid var(--sz-border-rose);
+      }
+
+      .sz-title-group p {
+        margin: 0;
+        font-size: 0.86rem;
+        color: var(--sz-muted);
+      }
+
+      .sz-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .sz-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: 0.15s ease;
+      }
+
+      .sz-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .sz-btn-primary {
+        background: var(--sz-rose);
+        color: #FFFFFF;
+      }
+      .sz-btn-primary:hover:not(:disabled) {
+        background: var(--sz-berry);
+      }
+
+      .sz-btn-outline {
+        background: var(--sz-surface);
+        color: var(--sz-berry);
+        border-color: var(--sz-border-rose);
+      }
+      .sz-btn-outline:hover:not(:disabled) {
+        background: var(--sz-blush);
+      }
+
+      .sz-btn-danger {
+        background: var(--sz-red-bg);
+        color: var(--sz-red);
+        border-color: #FECACA;
+      }
+      .sz-btn-danger:hover:not(:disabled) {
+        background: var(--sz-red);
+        color: #FFFFFF;
+      }
+
+      .sz-btn-sm {
+        padding: 5px 10px;
+        font-size: 0.78rem;
+      }
+
+      .sz-banner {
+        padding: 12px 16px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 1px solid var(--sz-border);
+      }
+      .sz-banner[hidden] { display: none; }
+      .sz-banner--info { background: var(--sz-blush); color: var(--sz-berry); border-color: var(--sz-border-rose); }
+      .sz-banner--success { background: var(--sz-green-bg); color: var(--sz-green); border-color: #BBF7D0; }
+      .sz-banner--error { background: var(--sz-red-bg); color: var(--sz-red); border-color: #FECACA; }
+
+      .sz-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+
+      .sz-kpi-card {
+        background: var(--sz-surface);
+        border: 1px solid var(--sz-border);
+        border-radius: 12px;
+        padding: 16px 18px;
+      }
+
+      .sz-kpi-label {
+        font-size: 0.8rem;
+        color: var(--sz-muted);
+        margin-bottom: 6px;
+      }
+
+      .sz-kpi-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: var(--sz-berry);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sz-toolbar {
+        background: var(--sz-surface);
+        border: 1px solid var(--sz-border);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+        display: grid;
+        grid-template-columns: 1.6fr 1fr 1fr 0.9fr;
+        gap: 12px;
+        align-items: end;
+      }
+
+      .sz-field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .sz-field label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--sz-ink);
+      }
+
+      .sz-control {
+        padding: 9px 12px;
+        border: 1px solid var(--sz-border);
+        border-radius: 8px;
+        font-size: 0.88rem;
+        font-family: inherit;
+        background: #FFFFFF;
+        color: var(--sz-ink);
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .sz-control:focus {
+        outline: none;
+        border-color: var(--sz-rose);
+        box-shadow: 0 0 0 3px rgba(168, 63, 99, 0.14);
+      }
+
+      .sz-table-card {
+        background: var(--sz-surface);
+        border: 1px solid var(--sz-border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .sz-table-meta {
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--sz-border);
+        background: #FAF5F7;
+        font-size: 0.84rem;
+        color: var(--sz-muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .sz-table-scroll {
+        overflow-x: auto;
+      }
+
+      .sz-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+
+      .sz-table th,
+      .sz-table td {
+        padding: 12px 14px;
+        text-align: right;
+        border-bottom: 1px solid #F0E6EA;
+        vertical-align: middle;
+      }
+
+      .sz-table th {
+        background: #FFFFFF;
+        color: var(--sz-berry);
+        font-weight: 800;
+        font-size: 0.82rem;
+        white-space: nowrap;
+      }
+
+      .sz-table tr:hover td {
+        background: #FDF8FA;
+      }
+
+      .sz-fee-cell {
+        font-weight: 800;
+        color: var(--sz-berry);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sz-id-code {
+        display: block;
+        font-size: 0.72rem;
+        color: var(--sz-muted);
+        font-family: monospace;
+        margin-top: 2px;
+        direction: ltr;
+        text-align: right;
+      }
+
+      .sz-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .sz-status-badge--on {
+        background: var(--sz-green-bg);
+        color: var(--sz-green);
+      }
+      .sz-status-badge--off {
+        background: var(--sz-red-bg);
+        color: var(--sz-red);
+      }
+
+      .sz-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+
+      /* Modals */
+      .sz-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(45, 36, 40, 0.55);
+        backdrop-filter: blur(3px);
+        z-index: 1200;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .sz-modal-backdrop[hidden] { display: none; }
+
+      .sz-modal {
+        background: var(--sz-surface);
+        border: 1px solid var(--sz-border);
+        border-radius: 14px;
+        width: 100%;
+        max-width: 520px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(45, 36, 40, 0.22);
+      }
+
+      .sz-modal-head {
+        padding: 16px 20px;
+        background: var(--sz-blush);
+        border-bottom: 1px solid var(--sz-border-rose);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .sz-modal-head h2 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: var(--sz-berry);
+      }
+
+      .sz-modal-close {
+        background: transparent;
+        border: none;
+        color: var(--sz-berry);
+        font-size: 1.2rem;
+        cursor: pointer;
+        padding: 4px 8px;
+      }
+
+      .sz-modal-body {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .sz-modal-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .sz-checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .sz-rename-warning {
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
+        color: #92400E;
+        font-size: 0.82rem;
+        line-height: 1.5;
+      }
+      .sz-rename-warning[hidden] { display: none; }
+
+      .sz-modal-foot {
+        padding: 14px 20px;
+        background: #FAF5F7;
+        border-top: 1px solid var(--sz-border);
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      @media (max-width: 960px) {
+        .sz-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sz-toolbar { grid-template-columns: 1fr 1fr; }
+      }
+
+      @media (max-width: 600px) {
+        .sz-wrap { padding: 14px 12px 60px; }
+        .sz-kpi-grid { grid-template-columns: 1fr 1fr; }
+        .sz-toolbar { grid-template-columns: 1fr; }
+        .sz-modal-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </slot>
+
+  <main class="sz-wrap">
+    <div class="sz-header">
+      <div class="sz-title-group">
+        <h1>
+          <i class="fas fa-truck"></i>
+          <span>مناطق وأسعار التوصيل</span>
+          <span class="sz-subtitle-badge">Shipping Zones &amp; Rates</span>
+        </h1>
+        <p>إدارة أسعار الشحن الخاصة حسب المحافظة والمدينة والمنطقة دون تعديل الكود. الطلبات السابقة تحتفظ بسعرها التاريخي دائمًا.</p>
+      </div>
+      <div class="sz-header-actions">
+        <button type="button" class="sz-btn sz-btn-outline" id="szSeedBtn" hidden>
+          <i class="fas fa-database"></i>
+          <span>تهيئة وحفظ مناطق المنصورة (131)</span>
+        </button>
+        <button type="button" class="sz-btn sz-btn-outline" id="szRefreshBtn">
+          <i class="fas fa-sync-alt"></i>
+          <span>تحديث</span>
+        </button>
+        <button type="button" class="sz-btn sz-btn-primary" id="szAddBtn">
+          <i class="fas fa-plus"></i>
+          <span>إضافة منطقة جديدة</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="szStatusBanner" class="sz-banner sz-banner--info" role="status" aria-live="polite" hidden></div>
+
+    <div class="sz-kpi-grid">
+      <div class="sz-kpi-card">
+        <div class="sz-kpi-label">إجمالي المناطق</div>
+        <div class="sz-kpi-value" id="szKpiTotal">—</div>
+      </div>
+      <div class="sz-kpi-card">
+        <div class="sz-kpi-label">مناطق مفعّلة</div>
+        <div class="sz-kpi-value" id="szKpiEnabled">—</div>
+      </div>
+      <div class="sz-kpi-card">
+        <div class="sz-kpi-label">مناطق معطّلة</div>
+        <div class="sz-kpi-value" id="szKpiDisabled">—</div>
+      </div>
+      <div class="sz-kpi-card">
+        <div class="sz-kpi-label">المحافظات / المدن</div>
+        <div class="sz-kpi-value" id="szKpiScopes">—</div>
+      </div>
+    </div>
+
+    <section class="sz-toolbar" aria-label="البحث والتصفية">
+      <div class="sz-field">
+        <label for="szSearchInput">البحث باسم المنطقة أو المدينة</label>
+        <input
+          type="search"
+          id="szSearchInput"
+          class="sz-control"
+          placeholder="مثال: أحمد ماهر، 6 اكتوبر، الهابي لاند..."
+        />
+      </div>
+      <div class="sz-field">
+        <label for="szFilterGov">المحافظة</label>
+        <select id="szFilterGov" class="sz-control">
+          <option value="">جميع المحافظات</option>
+        </select>
+      </div>
+      <div class="sz-field">
+        <label for="szFilterCity">المدينة / المركز</label>
+        <select id="szFilterCity" class="sz-control">
+          <option value="">جميع المدن</option>
+        </select>
+      </div>
+      <div class="sz-field">
+        <label for="szFilterStatus">الحالة</label>
+        <select id="szFilterStatus" class="sz-control">
+          <option value="all">الكل</option>
+          <option value="enabled">مفعّلة فقط</option>
+          <option value="disabled">معطّلة فقط</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="sz-table-card">
+      <div class="sz-table-meta">
+        <span id="szResultsCount">جاري التحميل...</span>
+        <span id="szSourceMeta"></span>
+      </div>
+      <div class="sz-table-scroll">
+        <table class="sz-table">
+          <thead>
+            <tr>
+              <th>المحافظة</th>
+              <th>المدينة</th>
+              <th>المنطقة</th>
+              <th>سعر الشحن</th>
+              <th>الحالة</th>
+              <th>الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="szTableBody">
+            <tr>
+              <td colspan="6" style="text-align:center;padding:36px;color:var(--sz-muted);">
+                جاري التحقق من صلاحيات الإدارة وتحميل مناطق الشحن...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Modal -->
+  <div id="szEditModal" class="sz-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="szEditModalTitle" hidden>
+    <div class="sz-modal">
+      <div class="sz-modal-head">
+        <h2 id="szEditModalTitle">إضافة منطقة جديدة</h2>
+        <button type="button" class="sz-modal-close" id="szEditModalClose" aria-label="إغلاق">&times;</button>
+      </div>
+      <form id="szEditForm" novalidate>
+        <div class="sz-modal-body">
+          <input type="hidden" id="szFormId" />
+
+          <div class="sz-modal-grid">
+            <div class="sz-field">
+              <label for="szFormGov">المحافظة *</label>
+              <select id="szFormGov" class="sz-control" required>
+                <option value="">اختاري المحافظة</option>
+                {GOVERNORATES.map((g) => (
+                  <option value={g.value}>{g.labelAr}</option>
+                ))}
+              </select>
+            </div>
+
+            <div class="sz-field">
+              <label for="szFormCity">المدينة / المركز *</label>
+              <input type="text" id="szFormCity" class="sz-control" placeholder="مثال: المنصورة" required />
+            </div>
+          </div>
+
+          <div class="sz-field">
+            <label for="szFormArea">اسم المنطقة (يظهر للعميل كما هو) *</label>
+            <input type="text" id="szFormArea" class="sz-control" placeholder="مثال: أحمد ماهر" required />
+          </div>
+
+          <div id="szRenameConfirmBox" class="sz-rename-warning" hidden>
+            <label class="sz-checkbox-row" style="font-weight:700; color:#92400E;">
+              <input type="checkbox" id="szRenameConfirmCheck" />
+              <span>أؤكد تعديل الاسم المعروض للمنطقة (الطلبات القديمة ستحتفظ بالاسم الأصلي وقت إنشائها).</span>
+            </label>
+          </div>
+
+          <div class="sz-modal-grid">
+            <div class="sz-field">
+              <label for="szFormFee">سعر الشحن (EGP) *</label>
+              <input type="number" id="szFormFee" class="sz-control" min="0" step="1" max="10000" placeholder="50" required />
+            </div>
+            <div class="sz-field">
+              <label for="szFormCurrency">العملة</label>
+              <input type="text" id="szFormCurrency" class="sz-control" value="EGP" readonly />
+            </div>
+          </div>
+
+          <label class="sz-checkbox-row">
+            <input type="checkbox" id="szFormEnabled" checked />
+            <span>تفعيل هذه المنطقة في السلة وإتمام الطلب</span>
+          </label>
+
+          <div id="szFormError" class="sz-banner sz-banner--error" style="margin:0;" hidden></div>
+        </div>
+        <div class="sz-modal-foot">
+          <button type="button" class="sz-btn sz-btn-outline" id="szEditCancelBtn">إلغاء</button>
+          <button type="submit" class="sz-btn sz-btn-primary" id="szSaveBtn">
+            <i class="fas fa-save"></i>
+            <span>حفظ</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="szDeleteModal" class="sz-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="szDeleteTitle" hidden>
+    <div class="sz-modal" style="max-width:440px;">
+      <div class="sz-modal-head">
+        <h2 id="szDeleteTitle">تأكيد حذف المنطقة</h2>
+        <button type="button" class="sz-modal-close" id="szDeleteClose" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="sz-modal-body">
+        <p style="margin:0;line-height:1.65;">
+          هل أنتِ متأكدة من حذف المنطقة <strong id="szDeleteZoneName"></strong>؟
+        </p>
+        <div class="sz-rename-warning" style="background:#FAF5F7;border-color:#E9B8C7;color:#5B4E54;">
+          حذف المنطقة لا يؤثر على الطلبات السابقة بأي شكل؛ تحتفظ جميع الطلبات القديمة بنسخة من اسم المنطقة وسعر الشحن وقت إنشاء الطلب.
+        </div>
+      </div>
+      <div class="sz-modal-foot">
+        <button type="button" class="sz-btn sz-btn-outline" id="szDeleteCancelBtn">تراجع</button>
+        <button type="button" class="sz-btn sz-btn-danger" id="szDeleteConfirmBtn">
+          <i class="fas fa-trash"></i>
+          <span>تأكيد الحذف</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    import {
+      canonicalizeGovernorateKey,
+      filterShippingZones,
+      normalizeArabicZoneText,
+      type ShippingZoneRecord,
+    } from '../utils/shipping-zones';
+    import { getGovernorateLabel } from '../scripts/purchase-flow';
+
+    declare global {
+      interface Window {
+        auth?: any;
+        firebase?: any;
+      }
+    }
+
+    let allZones: ShippingZoneRecord[] = [];
+    let isInitializedInDb = false;
+    let originalEditAreaName = '';
+    let pendingDeleteId = '';
+
+    const bannerEl = document.getElementById('szStatusBanner')!;
+    const tableBody = document.getElementById('szTableBody')!;
+    const resultsCount = document.getElementById('szResultsCount')!;
+    const sourceMeta = document.getElementById('szSourceMeta')!;
+    const seedBtn = document.getElementById('szSeedBtn') as HTMLButtonElement;
+    const refreshBtn = document.getElementById('szRefreshBtn') as HTMLButtonElement;
+    const addBtn = document.getElementById('szAddBtn') as HTMLButtonElement;
+
+    const searchInput = document.getElementById('szSearchInput') as HTMLInputElement;
+    const filterGov = document.getElementById('szFilterGov') as HTMLSelectElement;
+    const filterCity = document.getElementById('szFilterCity') as HTMLSelectElement;
+    const filterStatus = document.getElementById('szFilterStatus') as HTMLSelectElement;
+
+    const editModal = document.getElementById('szEditModal')!;
+    const editModalTitle = document.getElementById('szEditModalTitle')!;
+    const editForm = document.getElementById('szEditForm') as HTMLFormElement;
+    const formId = document.getElementById('szFormId') as HTMLInputElement;
+    const formGov = document.getElementById('szFormGov') as HTMLSelectElement;
+    const formCity = document.getElementById('szFormCity') as HTMLInputElement;
+    const formArea = document.getElementById('szFormArea') as HTMLInputElement;
+    const formFee = document.getElementById('szFormFee') as HTMLInputElement;
+    const formEnabled = document.getElementById('szFormEnabled') as HTMLInputElement;
+    const renameConfirmBox = document.getElementById('szRenameConfirmBox')!;
+    const renameConfirmCheck = document.getElementById('szRenameConfirmCheck') as HTMLInputElement;
+    const formError = document.getElementById('szFormError')!;
+    const saveBtn = document.getElementById('szSaveBtn') as HTMLButtonElement;
+
+    const deleteModal = document.getElementById('szDeleteModal')!;
+    const deleteZoneName = document.getElementById('szDeleteZoneName')!;
+    const deleteConfirmBtn = document.getElementById('szDeleteConfirmBtn') as HTMLButtonElement;
+
+    function showBanner(type: 'info' | 'success' | 'error', message: string): void {
+      bannerEl.className = `sz-banner sz-banner--${type}`;
+      bannerEl.textContent = message;
+      bannerEl.hidden = false;
+    }
+
+    function escapeText(v: unknown): string {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function getAdminToken(): Promise<string | null> {
+      const auth = window.auth || (window.firebase?.auth ? window.firebase.auth() : null);
+      const user = auth?.currentUser || null;
+      if (!user) return null;
+      return user.getIdToken();
+    }
+
+    function updateKPIs(): void {
+      const total = allZones.length;
+      const enabledCount = allZones.filter((z) => z.enabled).length;
+      const disabledCount = total - enabledCount;
+      const govSet = new Set(allZones.map((z) => canonicalizeGovernorateKey(z.governorate)));
+      const citySet = new Set(
+        allZones.map((z) => `${canonicalizeGovernorateKey(z.governorate)}::${normalizeArabicZoneText(z.city)}`)
+      );
+
+      document.getElementById('szKpiTotal')!.textContent = String(total);
+      document.getElementById('szKpiEnabled')!.textContent = String(enabledCount);
+      document.getElementById('szKpiDisabled')!.textContent = String(disabledCount);
+      document.getElementById('szKpiScopes')!.textContent = `${govSet.size} / ${citySet.size}`;
+    }
+
+    function populateFilterOptions(): void {
+      const currentGov = filterGov.value;
+      const currentCity = filterCity.value;
+
+      const govs = Array.from(new Set(allZones.map((z) => z.governorate))).sort();
+      filterGov.innerHTML = '<option value="">جميع المحافظات</option>';
+      govs.forEach((g) => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = getGovernorateLabel(g, 'ar');
+        filterGov.appendChild(opt);
+      });
+      if (govs.includes(currentGov)) filterGov.value = currentGov;
+
+      const scopedZones = filterGov.value
+        ? allZones.filter((z) => canonicalizeGovernorateKey(z.governorate) === canonicalizeGovernorateKey(filterGov.value))
+        : allZones;
+      const cities = Array.from(new Set(scopedZones.map((z) => z.city)));
+      filterCity.innerHTML = '<option value="">جميع المدن</option>';
+      cities.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        filterCity.appendChild(opt);
+      });
+      if (cities.includes(currentCity)) filterCity.value = currentCity;
+    }
+
+    function renderTable(): void {
+      const filtered = filterShippingZones(allZones, {
+        query: searchInput.value,
+        governorate: filterGov.value,
+        city: filterCity.value,
+        status: (filterStatus.value as 'all' | 'enabled' | 'disabled') || 'all',
+      });
+
+      resultsCount.textContent = `عرض ${filtered.length} من أصل ${allZones.length} منطقة`;
+      sourceMeta.textContent = isInitializedInDb
+        ? 'المصدر: قاعدة البيانات (settings/shippingZones)'
+        : 'المصدر: النسخة المرجعية المعتمدة (PDF المنصورة — لم تُحفظ في قاعدة البيانات بعد)';
+      seedBtn.hidden = isInitializedInDb;
+
+      if (filtered.length === 0) {
+        tableBody.innerHTML =
+          '<tr><td colspan="6" style="text-align:center;padding:36px;color:var(--sz-muted);">لا توجد مناطق مطابقة للبحث أو التصفية الحالية.</td></tr>';
+        return;
+      }
+
+      tableBody.innerHTML = filtered
+        .map(
+          (z) => `
+        <tr>
+          <td>${escapeText(getGovernorateLabel(z.governorate, 'ar'))}</td>
+          <td>${escapeText(z.city)}</td>
+          <td>
+            <strong>${escapeText(z.area)}</strong>
+            <span class="sz-id-code">${escapeText(z.id)}</span>
+          </td>
+          <td class="sz-fee-cell">${escapeText(z.shippingFee)} ج.م</td>
+          <td>
+            <span class="sz-status-badge ${z.enabled ? 'sz-status-badge--on' : 'sz-status-badge--off'}">
+              ${z.enabled ? 'مفعّلة' : 'معطّلة'}
+            </span>
+          </td>
+          <td>
+            <div class="sz-row-actions">
+              <button type="button" class="sz-btn sz-btn-outline sz-btn-sm" data-action="edit" data-id="${escapeText(z.id)}" title="تعديل">
+                <i class="fas fa-edit"></i> تعديل
+              </button>
+              <button type="button" class="sz-btn sz-btn-outline sz-btn-sm" data-action="toggle" data-id="${escapeText(z.id)}" data-enabled="${z.enabled ? '1' : '0'}">
+                ${z.enabled ? 'تعطيل' : 'تفعيل'}
+              </button>
+              <button type="button" class="sz-btn sz-btn-danger sz-btn-sm" data-action="delete" data-id="${escapeText(z.id)}" title="حذف">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>`
+        )
+        .join('');
+    }
+
+    async function loadZones(): Promise<void> {
+      try {
+        refreshBtn.disabled = true;
+        const token = await getAdminToken();
+        if (!token) {
+          showBanner('error', 'يرجى تسجيل الدخول بحساب الإدارة لعرض وإدارة مناطق الشحن.');
+          return;
+        }
+        const res = await fetch('/api/shipping-zones/admin', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'تعذر تحميل مناطق الشحن من السيرفر.');
+        }
+        allZones = Array.isArray(data.zones) ? data.zones : [];
+        isInitializedInDb = Boolean(data.initialized);
+        updateKPIs();
+        populateFilterOptions();
+        renderTable();
+      } catch (err: any) {
+        showBanner('error', err?.message || 'حدث خطأ أثناء تحميل مناطق الشحن.');
+        tableBody.innerHTML =
+          '<tr><td colspan="6" style="text-align:center;padding:36px;color:var(--sz-red);">تعذر تحميل البيانات من السيرفر.</td></tr>';
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    function openEditModal(zone?: ShippingZoneRecord): void {
+      formError.hidden = true;
+      renameConfirmBox.hidden = true;
+      renameConfirmCheck.checked = false;
+
+      if (zone) {
+        editModalTitle.textContent = `تعديل المنطقة: ${zone.area}`;
+        formId.value = zone.id;
+        formGov.value = zone.governorate;
+        formCity.value = zone.city;
+        formArea.value = zone.area;
+        formFee.value = String(zone.shippingFee);
+        formEnabled.checked = zone.enabled;
+        originalEditAreaName = zone.area;
+      } else {
+        editModalTitle.textContent = 'إضافة منطقة توصيل جديدة';
+        formId.value = '';
+        formGov.value = 'Dakahlia';
+        formCity.value = 'المنصورة';
+        formArea.value = '';
+        formFee.value = '';
+        formEnabled.checked = true;
+        originalEditAreaName = '';
+      }
+      editModal.hidden = false;
+    }
+
+    function closeEditModal(): void {
+      editModal.hidden = true;
+    }
+
+    formArea.addEventListener('input', () => {
+      const isEditing = Boolean(formId.value);
+      const changed = isEditing && formArea.value.trim() !== originalEditAreaName.trim();
+      renameConfirmBox.hidden = !changed;
+      if (!changed) renameConfirmCheck.checked = false;
+    });
+
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      formError.hidden = true;
+
+      const id = formId.value.trim();
+      const governorate = formGov.value.trim();
+      const city = formCity.value.trim();
+      const area = formArea.value.trim();
+      const feeNum = Number.parseFloat(formFee.value);
+
+      if (!governorate || city.length < 2 || area.length < 2) {
+        formError.textContent = 'يرجى استكمال المحافظة والمدينة واسم المنطقة.';
+        formError.hidden = false;
+        return;
+      }
+      if (!Number.isFinite(feeNum) || feeNum < 0) {
+        formError.textContent = 'يرجى إدخال سعر شحن صالح (0 أو أكبر).';
+        formError.hidden = false;
+        return;
+      }
+      if (id && area !== originalEditAreaName.trim() && !renameConfirmCheck.checked) {
+        renameConfirmBox.hidden = false;
+        formError.textContent = 'يرجى تأكيد تعديل الاسم المعروض للمنطقة قبل الحفظ.';
+        formError.hidden = false;
+        return;
+      }
+
+      const token = await getAdminToken();
+      if (!token) return showBanner('error', 'انتهت جلسة الإدارة. يرجى إعادة تسجيل الدخول.');
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'جاري الحفظ...';
+      try {
+        const res = await fetch('/api/shipping-zones/admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            action: 'UPSERT_ZONE',
+            zone: {
+              ...(id ? { id } : {}),
+              governorate,
+              city,
+              area,
+              shippingFee: feeNum,
+              currency: 'EGP',
+              enabled: formEnabled.checked,
+            },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'تعذر حفظ بيانات المنطقة.');
+        }
+        closeEditModal();
+        showBanner('success', data.message || 'تم الحفظ بنجاح.');
+        await loadZones();
+      } catch (err: any) {
+        formError.textContent = err?.message || 'حدث خطأ أثناء الحفظ.';
+        formError.hidden = false;
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i class="fas fa-save"></i><span>حفظ</span>';
+      }
+    });
+
+    tableBody.addEventListener('click', async (event) => {
+      const btn = (event.target as Element)?.closest('button[data-action]') as HTMLButtonElement | null;
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id || '';
+      const zone = allZones.find((z) => z.id === id);
+      if (!zone) return;
+
+      if (action === 'edit') {
+        openEditModal(zone);
+        return;
+      }
+
+      if (action === 'toggle') {
+        const token = await getAdminToken();
+        if (!token) return showBanner('error', 'انتهت جلسة الإدارة.');
+        const nextEnabled = btn.dataset.enabled !== '1';
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/shipping-zones/admin', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ action: 'TOGGLE_ZONE', zoneId: id, enabled: nextEnabled }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.message || 'تعذر تحديث حالة المنطقة.');
+          showBanner('success', data.message);
+          await loadZones();
+        } catch (err: any) {
+          showBanner('error', err?.message || 'تعذر تحديث الحالة.');
+        } finally {
+          btn.disabled = false;
+        }
+        return;
+      }
+
+      if (action === 'delete') {
+        pendingDeleteId = id;
+        deleteZoneName.textContent = `${zone.area} (${zone.city})`;
+        deleteModal.hidden = false;
+      }
+    });
+
+    deleteConfirmBtn.addEventListener('click', async () => {
+      if (!pendingDeleteId) return;
+      const token = await getAdminToken();
+      if (!token) return showBanner('error', 'انتهت جلسة الإدارة.');
+      deleteConfirmBtn.disabled = true;
+      try {
+        const res = await fetch('/api/shipping-zones/admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ action: 'DELETE_ZONE', zoneId: pendingDeleteId }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(data.message || 'تعذر حذف المنطقة.');
+        deleteModal.hidden = true;
+        pendingDeleteId = '';
+        showBanner('success', data.message);
+        await loadZones();
+      } catch (err: any) {
+        showBanner('error', err?.message || 'تعذر حذف المنطقة.');
+      } finally {
+        deleteConfirmBtn.disabled = false;
+      }
+    });
+
+    seedBtn.addEventListener('click', async () => {
+      const token = await getAdminToken();
+      if (!token) return showBanner('error', 'انتهت جلسة الإدارة.');
+      seedBtn.disabled = true;
+      try {
+        const res = await fetch('/api/shipping-zones/admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ action: 'SEED_DEFAULTS' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(data.message || 'تعذر تهيئة البيانات.');
+        showBanner('success', data.message);
+        await loadZones();
+      } catch (err: any) {
+        showBanner('error', err?.message || 'تعذر تهيئة البيانات.');
+      } finally {
+        seedBtn.disabled = false;
+      }
+    });
+
+    addBtn.addEventListener('click', () => openEditModal());
+    refreshBtn.addEventListener('click', () => void loadZones());
+    document.getElementById('szEditModalClose')?.addEventListener('click', closeEditModal);
+    document.getElementById('szEditCancelBtn')?.addEventListener('click', closeEditModal);
+    document.getElementById('szDeleteClose')?.addEventListener('click', () => (deleteModal.hidden = true));
+    document.getElementById('szDeleteCancelBtn')?.addEventListener('click', () => (deleteModal.hidden = true));
+
+    searchInput.addEventListener('input', renderTable);
+    filterGov.addEventListener('change', () => {
+      populateFilterOptions();
+      renderTable();
+    });
+    filterCity.addEventListener('change', renderTable);
+    filterStatus.addEventListener('change', renderTable);
+
+    // Strict Admin Auth Guard matching dashboard-order.astro
+    function handleShippingAuth(user: any): void {
+      if (!user) {
+        window.location.href = '/login';
+        return;
+      }
+      if (!user.email || user.email.toLowerCase() !== 'admin@dandy.com') {
+        window.location.replace('/');
+        return;
+      }
+      void loadZones();
+    }
+
+    const authObj = window.auth || (window.firebase?.auth ? window.firebase.auth() : null);
+    if (authObj && typeof authObj.onAuthStateChanged === 'function') {
+      authObj.onAuthStateChanged(handleShippingAuth);
+    } else {
+      let attempts = 0;
+      const poll = window.setInterval(() => {
+        attempts++;
+        const a = window.auth || (window.firebase?.auth ? window.firebase.auth() : null);
+        if (a && typeof a.onAuthStateChanged === 'function') {
+          window.clearInterval(poll);
+          a.onAuthStateChanged(handleShippingAuth);
+        } else if (attempts > 30) {
+          window.clearInterval(poll);
+          window.location.href = '/login';
+        }
+      }, 100);
+    }
+  </script>
+</BaseLayout>

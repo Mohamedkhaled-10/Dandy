@@ -19,6 +19,12 @@ import {
   resolveClientLocalizedVariantName,
 } from '../i18n/content/en/products';
 import { EN_PINK_FRIDAY_OVERLAY } from '../i18n/content/en/pink-friday';
+import {
+  resolveShippingRate,
+  type ShippingRateType,
+  type ShippingResolutionStatus,
+  type ShippingZoneRecord,
+} from '../utils/shipping-zones';
 
 export const GOVERNORATES: ReadonlyArray<{ value: string; labelAr: string; shippingFee: number }> = [
   { value: 'Cairo', labelAr: 'القاهرة', shippingFee: 85 },
@@ -129,11 +135,25 @@ export interface FreeShippingProgress {
 
 export interface ShippingQuote {
   governorate: string;
+  city?: string;
+  area?: string;
   hasGovernorate: boolean;
   isFreeShipping: boolean;
+  isCustomZone?: boolean;
+  rateType?: ShippingRateType;
+  status?: ShippingResolutionStatus;
+  zoneId?: string | null;
   baseRate: number | null;
   shippingFee: number | null;
   totalAmount: number;
+}
+
+export interface ShippingQuoteOptions {
+  city?: string | null;
+  area?: string | null;
+  areaId?: string | null;
+  zones?: ReadonlyArray<ShippingZoneRecord> | null;
+  zonesLoadFailed?: boolean;
 }
 
 export interface CheckoutFormInput {
@@ -142,6 +162,8 @@ export interface CheckoutFormInput {
   email: string;
   governorate: string;
   city: string;
+  area?: string;
+  areaId?: string;
   address: string;
 }
 
@@ -349,31 +371,51 @@ export function computeFreeShippingProgress(subtotal: number): FreeShippingProgr
   };
 }
 
-export function calculateShippingQuote(subtotal: number, governorate?: string | null): ShippingQuote {
-  const safeSubtotal = Number.isFinite(subtotal) && subtotal > 0 ? subtotal : 0;
-  const cleanGov = typeof governorate === 'string' ? governorate.trim() : '';
-  const baseRate = getShippingFeeForGovernorate(cleanGov);
-  const qualifiesFree = safeSubtotal > FREE_SHIPPING_THRESHOLD;
+export function calculateShippingQuote(
+  subtotal: number,
+  governorate?: string | null,
+  options?: ShippingQuoteOptions
+): ShippingQuote {
+  const resolution = resolveShippingRate({
+    subtotal,
+    governorate,
+    city: options?.city,
+    area: options?.area,
+    areaId: options?.areaId,
+    zones: options?.zones,
+    zonesLoadFailed: options?.zonesLoadFailed,
+    legacyFeeFn: (gov) => (SHIPPING_RATES[gov] !== undefined ? SHIPPING_RATES[gov] : 120),
+    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+  });
 
-  if (!cleanGov) {
+  if (!resolution.hasGovernorate) {
     return {
       governorate: '',
       hasGovernorate: false,
-      isFreeShipping: qualifiesFree,
+      isFreeShipping: resolution.isFreeShipping,
+      isCustomZone: false,
+      rateType: resolution.rateType,
+      status: resolution.status,
+      zoneId: null,
       baseRate: null,
-      shippingFee: qualifiesFree ? 0 : null,
-      totalAmount: safeSubtotal,
+      shippingFee: resolution.shippingFee,
+      totalAmount: resolution.totalAmount,
     };
   }
 
-  const fee = qualifiesFree ? 0 : (baseRate ?? 120);
   return {
-    governorate: cleanGov,
+    governorate: resolution.governorate,
+    city: resolution.city,
+    area: resolution.area,
     hasGovernorate: true,
-    isFreeShipping: fee === 0,
-    baseRate,
-    shippingFee: fee,
-    totalAmount: safeSubtotal + fee,
+    isFreeShipping: resolution.isFreeShipping,
+    isCustomZone: resolution.isCustomZone,
+    rateType: resolution.rateType,
+    status: resolution.status,
+    zoneId: resolution.zoneId,
+    baseRate: resolution.baseRate,
+    shippingFee: resolution.shippingFee,
+    totalAmount: resolution.totalAmount,
   };
 }
 
@@ -436,12 +478,24 @@ export function validateCheckoutForm(
   const firstErrorField = orderedKeys.find((k) => Boolean(errors[k])) || null;
   const firstErrorMessage = firstErrorField ? (errors[firstErrorField] || null) : null;
 
+  const area = typeof input.area === 'string' ? input.area.trim() : '';
+  const areaId = typeof input.areaId === 'string' ? input.areaId.trim() : '';
+
   return {
     valid: firstErrorField === null,
     errors,
     firstErrorField,
     firstErrorMessage,
-    sanitized: { name, phone, email, governorate, city, address },
+    sanitized: {
+      name,
+      phone,
+      email,
+      governorate,
+      city,
+      ...(area ? { area } : {}),
+      ...(areaId ? { areaId } : {}),
+      address,
+    },
   };
 }
 
@@ -495,6 +549,9 @@ export function buildCreateOrderPayload(params: {
     };
   });
 
+  const cleanArea = typeof form.area === 'string' ? form.area.trim() : '';
+  const cleanAreaId = typeof form.areaId === 'string' ? form.areaId.trim() : '';
+
   return {
     customer: {
       name: form.name.trim(),
@@ -502,6 +559,8 @@ export function buildCreateOrderPayload(params: {
       email: form.email.trim() || 'N/A',
       governorate: form.governorate,
       city: form.city.trim(),
+      ...(cleanArea ? { area: cleanArea } : {}),
+      ...(cleanAreaId ? { areaId: cleanAreaId } : {}),
       address: form.address.trim(),
     },
     items,

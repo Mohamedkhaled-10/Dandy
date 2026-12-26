@@ -14,6 +14,12 @@ import {
 import { sendOrderNotification } from '../../utils/email-service.ts';
 import { getOrCreateInvoiceToken } from '../../utils/invoice-token.ts';
 import { sendTelegramNotification } from '../../utils/telegram.js';
+import { getShippingZonesConfig } from '../../utils/shipping-zones-server.ts';
+import {
+  buildShippingSnapshot,
+  getLegacyShippingFeeForGovernorate,
+  resolveShippingRate,
+} from '../../utils/shipping-zones.ts';
 
 function getAdminApp() {
   if (getApps().length > 0) {
@@ -68,8 +74,7 @@ const shippingRates = {
 };
 
 function getShippingFeeForGov(govName) {
-  if (!govName) return 120;
-  return shippingRates[govName] !== undefined ? shippingRates[govName] : 120;
+  return getLegacyShippingFeeForGovernorate(govName);
 }
 
 export async function POST({ request }) {
@@ -138,6 +143,8 @@ export async function POST({ request }) {
     const email = typeof customer.email === 'string' ? customer.email.trim() : 'N/A';
     const governorate = typeof customer.governorate === 'string' ? customer.governorate.trim() : '';
     const city = typeof customer.city === 'string' ? customer.city.trim() : '';
+    const area = typeof customer.area === 'string' ? customer.area.trim() : '';
+    const areaId = typeof customer.areaId === 'string' ? customer.areaId.trim() : '';
     const address = typeof customer.address === 'string' ? customer.address.trim() : '';
 
     // التحقق الصارم من الحقول الأساسية لمطابقة database.rules.json
@@ -526,11 +533,47 @@ export async function POST({ request }) {
       });
     }
 
-    // حساب مصاريف الشحن مع الشحن المجاني فوق 2000 ج.م
-    let shippingFee = getShippingFeeForGov(governorate);
-    if (subtotal > 2000) {
-      shippingFee = 0;
+    // حساب مصاريف الشحن الموثوق من السيرفر فقط (تجاهل أي قيمة shippingFee مرسلة من المتصفح)
+    const shippingZonesConfig = await getShippingZonesConfig({ bypassCache: true, adminDb });
+    const shippingResolution = resolveShippingRate({
+      subtotal,
+      governorate,
+      city,
+      area,
+      areaId,
+      zones: shippingZonesConfig.zones,
+      zonesLoadFailed: shippingZonesConfig.loadFailed,
+      legacyFeeFn: getShippingFeeForGov,
+      freeShippingThreshold: 2000,
+    });
+
+    // رفض معرفات المناطق غير الصالحة أو المعطلة إذا أرسلها العميل صراحةً
+    if (areaId && !shippingZonesConfig.loadFailed) {
+      if (shippingResolution.status === 'unknown_zone_id') {
+        return new Response(JSON.stringify({
+          success: false,
+          error: 'INVALID_SHIPPING_ZONE',
+          message: 'منطقة التوصيل المختارة غير صالحة أو لم تعد متوفرة. يرجى إعادة اختيار المنطقة.'
+        }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      if (shippingResolution.status === 'disabled_zone') {
+        return new Response(JSON.stringify({
+          success: false,
+          error: 'SHIPPING_ZONE_DISABLED',
+          message: 'منطقة التوصيل المختارة غير مفعّلة حالياً. يرجى اختيار منطقة أخرى أو إعادة المحاولة.'
+        }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
     }
+
+    const shippingFee = shippingResolution.shippingFee ?? getShippingFeeForGov(governorate);
+    const shippingSnapshot = buildShippingSnapshot(shippingResolution);
+    const resolvedAreaName = shippingSnapshot.area || area;
     const totalAmount = subtotal + shippingFee;
 
     if (totalAmount <= 0) {
@@ -552,10 +595,12 @@ export async function POST({ request }) {
       phone,
       governorate,
       city,
+      ...(resolvedAreaName ? { area: resolvedAreaName } : {}),
       address,
       products: productsSnapshot,
       subtotal: parseFloat(subtotal.toFixed(2)),
       shippingFee: parseFloat(shippingFee.toFixed(2)),
+      shipping: shippingSnapshot,
       totalAmount: parseFloat(totalAmount.toFixed(2)),
       invoiceCode,
       status: 'New',
@@ -693,6 +738,7 @@ export async function POST({ request }) {
       invoiceCode,
       subtotal: orderData.subtotal,
       shippingFee: orderData.shippingFee,
+      shipping: orderData.shipping,
       totalAmount: orderData.totalAmount,
       message: 'تم تأكيد طلبك بنجاح'
     }), {

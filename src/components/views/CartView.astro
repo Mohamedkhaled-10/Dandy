@@ -15,6 +15,8 @@ import {
 } from '../../utils/pink-friday-server';
 import { buildLocalizedPath } from '../../i18n/routes';
 import type { Locale } from '../../i18n/types';
+import { getShippingZonesConfig } from '../../utils/shipping-zones-server';
+import { getCartShippingNotice } from '../../utils/shipping-zones';
 
 export interface Props {
   locale?: Locale;
@@ -27,10 +29,28 @@ const specialOffersHref = buildLocalizedPath('/special-offers', locale);
 const turnstileSiteKey = process.env.PUBLIC_TURNSTILE_SITE_KEY || '';
 const canonicalUrl = `${SITE_URL}${buildLocalizedPath('/cart', locale)}`;
 
-const [allProducts, pinkFridayCampaign] = await Promise.all([
+const [allProducts, pinkFridayCampaign, shippingZonesConfig] = await Promise.all([
   getAllProducts(),
   getPublishedPinkFridayCampaign(),
+  getShippingZonesConfig({ bypassCache: false }),
 ]);
+
+const enabledShippingZones = shippingZonesConfig.zones
+  .filter((z) => z && z.enabled === true)
+  .map((z) => ({
+    id: z.id,
+    governorate: z.governorate,
+    city: z.city,
+    area: z.area,
+    shippingFee: z.shippingFee,
+    currency: z.currency,
+    enabled: true,
+  }));
+
+const initialShippingNotice = getCartShippingNotice({
+  locale,
+  zones: enabledShippingZones,
+});
 
 const recEligibleCatalog = allProducts.filter(
   (p) => p && !p.isHidden && !isProductSoldOut(p) && Number(p.price) > 0
@@ -189,6 +209,27 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
                   </div>
                 </div>
 
+                <!-- Special Delivery Notice (Mansoura Custom Shipping Zones) -->
+                <div
+                  id="cartShippingZonesNotice"
+                  class="dandy-zone-notice"
+                  role="note"
+                  aria-live="polite"
+                  hidden={!initialShippingNotice.show}
+                >
+                  <span class="dandy-zone-notice-icon" aria-hidden="true">
+                    <Icon name="truck" size={18} strokeWidth={1.85} />
+                  </span>
+                  <div class="dandy-zone-notice-copy">
+                    <strong id="cartShippingNoticeTitle" class="dandy-zone-notice-title">
+                      {initialShippingNotice.title}
+                    </strong>
+                    <p id="cartShippingNoticeText" class="dandy-zone-notice-text">
+                      {initialShippingNotice.message}
+                    </p>
+                  </div>
+                </div>
+
                 <div class="dandy-checkout-card">
                   <div class="dandy-checkout-card-head">
                     <h2 id="step1Heading" class="dandy-checkout-card-title">
@@ -237,7 +278,9 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
                       class="dandy-sum-value dandy-sum-value--muted"
                       id="shippingCostSummary1"
                     >
-                      {isEn ? 'Calculated at next step' : 'تُحدد عند اختيار المحافظة'}
+                      {isEn
+                        ? 'Calculated after selecting your address'
+                        : 'سيتم تحديد رسوم التوصيل بعد اختيار عنوانك.'}
                     </span>
                   </div>
                 </div>
@@ -299,6 +342,14 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
               type="application/json"
               id="cartRecCatalogData"
               set:html={JSON.stringify(recCatalogData).replace(/</g, '\\u003c')}
+            />
+            <script
+              type="application/json"
+              id="shippingZonesData"
+              set:html={JSON.stringify({
+                loadFailed: shippingZonesConfig.loadFailed,
+                zones: enabledShippingZones,
+              }).replace(/</g, '\\u003c')}
             />
             <template id="cartRecCardsPool">
               {recEligibleCatalog.map((product) => (
@@ -446,9 +497,15 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
 
                     <div class="dandy-field">
                       <label for="f-city">
-                        {isEn ? 'City / Area' : 'المدينة / المنطقة'}{' '}
+                        {isEn ? 'City / District' : 'المدينة / المركز'}{' '}
                         <span class="dandy-req" aria-hidden="true">*</span>
                       </label>
+                      <select
+                        id="f-city-select"
+                        class="dandy-control"
+                        aria-label={isEn ? 'Select City' : 'اختاري المدينة'}
+                        hidden
+                      ></select>
                       <input
                         type="text"
                         id="f-city"
@@ -464,6 +521,43 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
                       />
                       <p id="err-f-city" class="dandy-field-error" hidden></p>
                     </div>
+                  </div>
+
+                  <!-- Linked Custom Delivery Area Selector (shown when selected city has custom zones) -->
+                  <div id="f-area-wrap" class="dandy-field dandy-area-picker" hidden>
+                    <label for="f-area">
+                      {isEn ? 'Delivery Area (Special Rate)' : 'المنطقة (لتحديد سعر التوصيل)'}
+                    </label>
+                    <div class="dandy-area-search-wrap">
+                      <input
+                        type="search"
+                        id="f-area-search"
+                        class="dandy-control dandy-area-search-input"
+                        placeholder={
+                          isEn
+                            ? 'Search your area (e.g., Toriel, Gehan, Ahmed Maher)...'
+                            : 'ابحثي باسم المنطقة (مثال: أحمد ماهر، جيهان، جديلة)...'
+                        }
+                        autocomplete="off"
+                      />
+                    </div>
+                    <select id="f-area" name="area" class="dandy-control">
+                      <option value="">
+                        {isEn ? '-- Select your area --' : '-- اختاري منطقتكِ --'}
+                      </option>
+                    </select>
+                    <input
+                      type="text"
+                      id="f-area-custom"
+                      class="dandy-control"
+                      placeholder={
+                        isEn
+                          ? 'Enter your area name (standard governorate rate applies)'
+                          : 'اكتبي اسم المنطقة (يُطبق سعر الشحن الأساسي للمحافظة)'
+                      }
+                      hidden
+                    />
+                    <p id="f-area-hint" class="dandy-area-hint"></p>
                   </div>
 
                   <div class="dandy-field">
@@ -536,10 +630,10 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
 
                 <div class="dandy-summary-note-box">
                   <Icon name="truck" size={16} strokeWidth={1.8} />
-                  <span>
+                  <span id="step2ShippingNoteText">
                     {isEn
-                      ? 'Shipping is calculated automatically by governorate and becomes free on orders over 2,000 EGP.'
-                      : 'تُحسب تكلفة الشحن تلقائياً وفق المحافظة المختارة، وتصبح مجانية عند تجاوز 2,000 ج.م.'}
+                      ? 'Shipping is calculated automatically by governorate (and selected area where available) and becomes free on orders over 2,000 EGP.'
+                      : 'تُحسب تكلفة الشحن تلقائياً وفق المحافظة والمنطقة المختارة، وتصبح مجانية عند تجاوز 2,000 ج.م.'}
                   </span>
                 </div>
               </aside>
@@ -1794,6 +1888,103 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
     .dandy-cart-rec-grid {
       grid-template-columns: 1fr;
       gap: 12px;
+    }
+  }
+
+  /* Special Delivery Notice (Dandy Rose) */
+  .dandy-zone-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, #FCF8F7 0%, #F7E8ED 100%);
+    border: 1px solid #E9B8C7;
+    border-inline-start: 4px solid #A83F63;
+    border-radius: var(--dandy-radius-md, 10px);
+    color: var(--dandy-ink-primary, #2D2428);
+  }
+
+  .dandy-zone-notice[hidden] {
+    display: none;
+  }
+
+  .dandy-zone-notice-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background-color: #FFFFFF;
+    border: 1px solid #E9B8C7;
+    color: #A83F63;
+  }
+
+  .dandy-zone-notice-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .dandy-zone-notice-title {
+    display: block;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #7A2948;
+    margin-bottom: 3px;
+    line-height: 1.4;
+  }
+
+  .dandy-zone-notice-text {
+    margin: 0;
+    font-size: 0.87rem;
+    line-height: 1.55;
+    color: #5B4E54;
+  }
+
+  /* Linked Custom Area Selector */
+  .dandy-area-picker {
+    padding: 14px;
+    background: #FCF8F7;
+    border: 1px solid #E9B8C7;
+    border-radius: var(--dandy-radius-sm, 8px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dandy-area-picker[hidden],
+  #f-city-select[hidden],
+  #f-city[hidden],
+  #f-area-custom[hidden] {
+    display: none;
+  }
+
+  .dandy-area-search-input {
+    font-size: 0.88rem;
+    background-color: #FFFFFF;
+  }
+
+  .dandy-area-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #7A2948;
+    line-height: 1.45;
+  }
+
+  .dandy-area-hint.is-unlisted {
+    color: #75666D;
+  }
+
+  @media (max-width: 640px) {
+    .dandy-zone-notice {
+      padding: 12px 14px;
+      gap: 10px;
+    }
+    .dandy-zone-notice-icon {
+      width: 32px;
+      height: 32px;
     }
   }
 </style>

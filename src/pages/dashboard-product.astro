@@ -1,5 +1,17 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { EN_PRODUCT_CONTENT } from '../i18n/content/en/products';
+
+const legacyEnRegistry = Object.fromEntries(
+  Object.values(EN_PRODUCT_CONTENT).map((entry) => [
+    entry.productId,
+    {
+      name: entry.name || '',
+      hasDescription: Boolean(entry.description?.trim() || (entry.structuredSections && entry.structuredSections.length > 0)),
+      variantLabels: entry.variantLabels || {},
+    },
+  ])
+);
 ---
 
 <BaseLayout
@@ -86,6 +98,46 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       .variant-item-row .v-del-btn { background: #fef2f2; border: 1px solid #fee2e2; color: #b91c1c; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; }
       .variant-item-row .v-del-btn:hover { background: #dc2626; color: #fff; }
       .admin-badge-variants { background: #374151; }
+      .admin-badge-en-ok { background: #065f46; }
+      .admin-badge-en-incomplete { background: #92400e; }
+      .admin-badge-en-missing { background: #991b1b; }
+      .i18n-audit-card { background: #fff; border: 1px solid var(--border-light, #e5e7eb); border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
+      .i18n-audit-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .i18n-audit-title { font-size: 0.92rem; font-weight: 800; color: var(--color-primary, #111827); display: flex; align-items: center; gap: 8px; margin: 0; }
+      .i18n-audit-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .i18n-pill { font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 1px solid transparent; }
+      .i18n-pill-total { background: #f3f4f6; color: #1f2937; border-color: #e5e7eb; }
+      .i18n-pill-ok { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+      .i18n-pill-warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+      .i18n-pill-miss { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+      .i18n-audit-list { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light, #e5e7eb); display: none; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+      .i18n-audit-list.is-open { display: flex; }
+      .i18n-audit-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.8rem; flex-wrap: wrap; }
+      .lang-tabs { display: flex; gap: 6px; margin-bottom: 14px; background: #f3f4f6; padding: 4px; border-radius: 8px; }
+      .lang-tab-btn { flex: 1; padding: 8px 10px; border: none; background: transparent; border-radius: 6px; font-weight: 700; font-size: 0.82rem; color: #4b5563; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: all 0.15s ease; }
+      .lang-tab-btn.is-active { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+      .lang-pane { display: none; }
+      .lang-pane.is-active { display: block; }
+      .lang-pane-en { direction: ltr; text-align: left; }
+      .lang-pane-en label { text-align: left; }
+      .en-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #9ca3af; }
+      .en-status-dot.is-complete { background: #059669; }
+      .en-status-dot.is-incomplete { background: #d97706; }
+      .en-status-dot.is-missing { background: #dc2626; }
+      .en-structured-details { border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px 12px; margin-bottom: 14px; background: #f9fafb; }
+      .en-structured-details summary { cursor: pointer; font-weight: 700; font-size: 0.82rem; color: #374151; user-select: none; }
+      .en-preview-box { border: 1px solid #e5e7eb; border-left: 3px solid #A83F63; background: #fdf8fa; border-radius: 6px; padding: 12px; margin-bottom: 14px; direction: ltr; text-align: left; }
+      .en-preview-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #A83F63; margin-bottom: 4px; display: block; }
+      .en-preview-title { font-size: 0.95rem; font-weight: 700; color: #111827; margin: 0 0 4px; }
+      .en-preview-desc { font-size: 0.8rem; color: #4b5563; margin: 0; line-height: 1.5; white-space: pre-line; max-height: 84px; overflow: hidden; }
+      .form-banner { display: none; padding: 10px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; margin-bottom: 12px; line-height: 1.5; }
+      .form-banner.is-show { display: block; }
+      .form-banner.is-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+      .form-banner.is-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+      .form-banner.is-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+      .variant-item-row { flex-wrap: wrap; }
+      .variant-item-row .v-en-name-input { flex: 1; min-width: 120px; padding: 6px 10px; font-size: 0.8rem; border: 1px solid var(--border-light, #e5e7eb); border-radius: 4px; outline: none; direction: ltr; text-align: left; background: #fdf8fa; }
+      .variant-item-row .v-en-name-input:focus { border-color: #A83F63; background: #fff; }
       @media (max-width: 900px) {
         .dashboard-stats { grid-template-columns: repeat(2, 1fr); }
       }
@@ -130,16 +182,117 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </div>
 
+    <div class="i18n-audit-card" id="i18nAuditCard">
+      <div class="i18n-audit-head">
+        <h4 class="i18n-audit-title">
+          <i class="fas fa-language" style="color:#A83F63;"></i>
+          <span>حالة ترجمة المنتجات الإنجليزية (English Translation Audit)</span>
+        </h4>
+        <div class="i18n-audit-pills">
+          <span class="i18n-pill i18n-pill-total">النشطة: <strong id="audit-active">0</strong></span>
+          <span class="i18n-pill i18n-pill-ok">مكتملة: <strong id="audit-complete">0</strong></span>
+          <span class="i18n-pill i18n-pill-warn">ناقصة: <strong id="audit-incomplete">0</strong></span>
+          <span class="i18n-pill i18n-pill-miss">مفقودة: <strong id="audit-missing">0</strong></span>
+          <button type="button" class="btn-qt" id="toggleAuditListBtn" style="flex:0 0 auto; padding:5px 10px;" onclick="toggleAuditDetails()">
+            <i class="fas fa-list"></i> عرض النواقص
+          </button>
+        </div>
+      </div>
+      <div class="i18n-audit-list" id="i18nAuditList"></div>
+    </div>
+
     <div class="manager-layout">
       <div class="manager-card">
         <h3><i class="fas fa-box-open" style="color: var(--color-blush);"></i> إضافة / تعديل مستحضر تجميلي</h3>
         
-        <form id="productForm">
+        <form id="productForm" novalidate>
           <input type="hidden" id="edit-id" />
+          <div id="productFormBanner" class="form-banner" role="alert"></div>
 
-          <div class="form-group-admin" style="margin-bottom: 16px;">
-            <label for="p-name">اسم المستحضر الكامل</label>
-            <input type="text" id="p-name" placeholder="مثال: كريم داندي لترطيب ونضارة المسام" required />
+          <div class="lang-tabs" role="tablist" aria-label="لغة محتوى المنتج">
+            <button type="button" class="lang-tab-btn is-active" id="tabBtnAr" role="tab" aria-selected="true" onclick="switchProductLangTab('ar')">
+              <i class="fas fa-align-right"></i> المحتوى العربي
+            </button>
+            <button type="button" class="lang-tab-btn" id="tabBtnEn" role="tab" aria-selected="false" onclick="switchProductLangTab('en')">
+              <span class="en-status-dot" id="enTabStatusDot"></span>
+              <span>English Content</span>
+              <span id="enTabStatusText" style="font-size:0.7rem;color:#6b7280;">(مطلوب للنشر)</span>
+            </button>
+          </div>
+
+          <div class="lang-pane is-active" id="paneAr" role="tabpanel">
+            <div class="form-group-admin" style="margin-bottom: 14px;">
+              <label for="p-name">اسم المستحضر الكامل (بالعربية)</label>
+              <input type="text" id="p-name" placeholder="مثال: كريم داندي لترطيب ونضارة المسام" required />
+            </div>
+
+            <div class="form-group-admin" style="margin-bottom: 16px;">
+              <div style="display: flex; align-items: center; width: 100%; margin-bottom: 6px;">
+                <label for="p-description">الوصف التفصيلي الدقيق للمنتج وفوائده (بالعربية)</label>
+                <button type="button" class="btn-template" onclick="insertDescriptionTemplate()"><i class="fas fa-magic"></i> إدراج نموذج منسق</button>
+              </div>
+              <textarea id="p-description" rows="7" placeholder="اكتبي المكونات وطريقة الاستخدام والمميزات الطبيعية بشرح وافٍ..." required></textarea>
+            </div>
+          </div>
+
+          <div class="lang-pane lang-pane-en" id="paneEn" role="tabpanel">
+            <div class="form-group-admin" style="margin-bottom: 12px;">
+              <label for="p-en-name">English Product Name <span style="color:#b91c1c;">*</span></label>
+              <input type="text" id="p-en-name" placeholder="e.g., Hydrating Gentle Facial Cleanser" />
+            </div>
+
+            <div class="form-group-admin" style="margin-bottom: 12px;">
+              <label for="p-en-shortDescription">English Short Description (Optional)</label>
+              <textarea id="p-en-shortDescription" rows="2" placeholder="Concise summary for cards, previews, and hero intro..."></textarea>
+            </div>
+
+            <div class="form-group-admin" style="margin-bottom: 12px;">
+              <label for="p-en-description">English Full Description <span style="color:#b91c1c;">*</span></label>
+              <textarea id="p-en-description" rows="6" placeholder="Full English product overview, benefits, and usage details..."></textarea>
+            </div>
+
+            <div class="form-row" style="margin-bottom: 12px;">
+              <div class="form-group-admin">
+                <label for="p-en-seoTitle">English SEO Title (Optional)</label>
+                <input type="text" id="p-en-seoTitle" placeholder="Hydrating Gentle Cleanser | Dandy Cosmetics" />
+              </div>
+              <div class="form-group-admin">
+                <label for="p-en-seoDescription">English SEO Description (Optional)</label>
+                <input type="text" id="p-en-seoDescription" placeholder="Up to 155 characters for search engines..." />
+              </div>
+            </div>
+
+            <details class="en-structured-details">
+              <summary>Structured English Sections (Optional: Overview, Benefits, How to Use, Ingredients, Results)</summary>
+              <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+                <div class="form-group-admin">
+                  <label for="p-en-sec-overview">Overview</label>
+                  <textarea id="p-en-sec-overview" rows="2" placeholder="Overview paragraph..."></textarea>
+                </div>
+                <div class="form-group-admin">
+                  <label for="p-en-sec-features">Key Benefits (one bullet per line)</label>
+                  <textarea id="p-en-sec-features" rows="3" placeholder="Gently cleanses without stripping moisture&#10;Supports the natural skin barrier"></textarea>
+                </div>
+                <div class="form-group-admin">
+                  <label for="p-en-sec-usage">How to Use (one step per line)</label>
+                  <textarea id="p-en-sec-usage" rows="3" placeholder="Wet skin with lukewarm water&#10;Massage gently and rinse well"></textarea>
+                </div>
+                <div class="form-group-admin">
+                  <label for="p-en-sec-ingredients">Ingredients</label>
+                  <textarea id="p-en-sec-ingredients" rows="2" placeholder="Verified key ingredients..."></textarea>
+                </div>
+                <div class="form-group-admin">
+                  <label for="p-en-sec-results">Expected Results</label>
+                  <textarea id="p-en-sec-results" rows="2" placeholder="Visible expected results with regular use..."></textarea>
+                </div>
+              </div>
+            </details>
+
+            <div class="en-preview-box" id="enLivePreview">
+              <span class="en-preview-label">Live English Storefront Preview</span>
+              <p class="en-preview-title" id="enPreviewTitle">English product name will appear here</p>
+              <p class="en-preview-desc" id="enPreviewDesc">Enter an English short or full description to preview how it displays on /en/product/...</p>
+            </div>
           </div>
 
           <div class="form-row">
@@ -180,17 +333,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div class="form-group-admin" style="margin-bottom: 16px;">
             <label for="p-image">رابط صورة المستحضر الثابتة</label>
             <div class="img-preview-wrapper">
-              <input type="url" id="p-image" placeholder="https://unsplash.com/... أو رابط مباشر آخر" required style="flex: 1;" />
+              <input type="url" id="p-image" placeholder="https://res.cloudinary.com/... أو رابط مباشر آخر" required style="flex: 1;" />
               <img loading="lazy" id="imagePreview" class="img-preview-box" alt="Preview" />
             </div>
-          </div>
-
-          <div class="form-group-admin" style="margin-bottom: 16px;">
-            <div style="display: flex; align-items: center; width: 100%; margin-bottom: 6px;">
-              <label for="p-description">الوصف التفصيلي الدقيق للمنتج وفوائده</label>
-              <button type="button" class="btn-template" onclick="insertDescriptionTemplate()"><i class="fas fa-magic"></i> إدراج نموذج منسق</button>
-            </div>
-            <textarea id="p-description" rows="8" placeholder="اكتبي المكونات وطريقة الاستخدام والمميزات الطبيعية المبهرة بشرح وافٍ..." required></textarea>
           </div>
 
           <!-- نظام خيارات الروائح والأنواع (Product Variants) -->
@@ -278,6 +423,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <option value="Skin care">Skin care</option>
               <option value="Perfume">Perfume</option>
             </select>
+
+            <select id="admin-i18n-filter" class="admin-filter-select" aria-label="تصفية حالة الترجمة الإنجليزية">
+              <option value="all">كل الترجمات (EN)</option>
+              <option value="complete">EN مكتملة</option>
+              <option value="incomplete">EN ناقصة</option>
+              <option value="missing">EN مفقودة</option>
+            </select>
           </div>
         </div>
         
@@ -289,6 +441,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </div>
   </section>
+
+  <script id="legacyEnRegistry" type="application/json" set:html={JSON.stringify(legacyEnRegistry)} />
 
   <script is:inline>
     function escapeHtml(str) {
@@ -318,8 +472,100 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     let rawProducts = [];
+    let legacyEnRegistry = {};
+    try {
+      const regEl = document.getElementById('legacyEnRegistry');
+      if (regEl && regEl.textContent) legacyEnRegistry = JSON.parse(regEl.textContent);
+    } catch (e) {
+      legacyEnRegistry = {};
+    }
+    const ARABIC_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+    function isValidEnValue(v) {
+      return typeof v === 'string' && v.trim().length > 0 && !ARABIC_RE.test(v) && !/\[untranslated:/i.test(v);
+    }
+
+    function showFormBanner(type, message) {
+      const el = document.getElementById('productFormBanner');
+      if (!el) return;
+      el.className = 'form-banner is-show is-' + type;
+      el.textContent = message;
+    }
+    function hideFormBanner() {
+      const el = document.getElementById('productFormBanner');
+      if (!el) return;
+      el.className = 'form-banner';
+      el.textContent = '';
+    }
+
+    window.switchProductLangTab = function(lang) {
+      const isEn = lang === 'en';
+      const btnAr = document.getElementById('tabBtnAr');
+      const btnEn = document.getElementById('tabBtnEn');
+      const paneAr = document.getElementById('paneAr');
+      const paneEn = document.getElementById('paneEn');
+      if (btnAr) { btnAr.classList.toggle('is-active', !isEn); btnAr.setAttribute('aria-selected', String(!isEn)); }
+      if (btnEn) { btnEn.classList.toggle('is-active', isEn); btnEn.setAttribute('aria-selected', String(isEn)); }
+      if (paneAr) paneAr.classList.toggle('is-active', !isEn);
+      if (paneEn) paneEn.classList.toggle('is-active', isEn);
+    };
+
+    window.toggleAuditDetails = function() {
+      const listEl = document.getElementById('i18nAuditList');
+      if (listEl) listEl.classList.toggle('is-open');
+    };
+
+    function getProductEnAudit(prod) {
+      const dyn = prod && prod.localizedContent && prod.localizedContent.en ? prod.localizedContent.en : null;
+      const stat = prod && prod.id ? legacyEnRegistry[prod.id] : null;
+      const hasName = Boolean((dyn && isValidEnValue(dyn.name)) || (stat && isValidEnValue(stat.name)));
+      const hasDynSections = Boolean(dyn && Array.isArray(dyn.structuredSections) && dyn.structuredSections.length > 0);
+      const hasDesc = Boolean((dyn && isValidEnValue(dyn.description)) || hasDynSections || (stat && stat.hasDescription));
+      const missingFields = [];
+      if (!hasName) missingFields.push('English Name');
+      if (!hasDesc) missingFields.push('English Description');
+      if (prod && prod.hasVariants && Array.isArray(prod.variants)) {
+        const dynVars = (dyn && dyn.variantLabels) || {};
+        const statVars = (stat && stat.variantLabels) || {};
+        prod.variants.forEach(v => {
+          if (!v || !v.id) return;
+          const ok = isValidEnValue(dynVars[v.id]) || isValidEnValue(statVars[v.id]) || isValidEnValue(v.name);
+          if (!ok) missingFields.push('variant:' + v.id);
+        });
+      }
+      let status = 'complete';
+      if (!hasName && !hasDesc) status = 'missing';
+      else if (missingFields.length > 0) status = 'incomplete';
+      const source = (dyn && (isValidEnValue(dyn.name) || isValidEnValue(dyn.description) || hasDynSections))
+        ? 'dynamic'
+        : stat ? 'static' : 'none';
+      return { status, source, hasName, hasDesc, missingFields };
+    }
+
+    function updateEnPreviewAndBadge() {
+      const enName = (document.getElementById('p-en-name')?.value || '').trim();
+      const enShort = (document.getElementById('p-en-shortDescription')?.value || '').trim();
+      const enDesc = (document.getElementById('p-en-description')?.value || '').trim();
+      const titleEl = document.getElementById('enPreviewTitle');
+      const descEl = document.getElementById('enPreviewDesc');
+      const dotEl = document.getElementById('enTabStatusDot');
+      const textEl = document.getElementById('enTabStatusText');
+      if (titleEl) titleEl.textContent = enName || 'English product name will appear here';
+      if (descEl) descEl.textContent = enShort || enDesc || 'Enter an English short or full description to preview how it displays on /en/product/...';
+      const hasN = isValidEnValue(enName);
+      const hasD = isValidEnValue(enDesc);
+      if (dotEl && textEl) {
+        dotEl.className = 'en-status-dot ' + (hasN && hasD ? 'is-complete' : (hasN || hasD ? 'is-incomplete' : 'is-missing'));
+        textEl.textContent = hasN && hasD ? '(مكتملة)' : (hasN || hasD ? '(ناقصة)' : '(مفقودة)');
+      }
+    }
+
+    ['p-en-name', 'p-en-shortDescription', 'p-en-description'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', updateEnPreviewAndBadge);
+    });
 
     const adminFilterSelect = document.getElementById('admin-filter-select');
+    const adminI18nFilter = document.getElementById('admin-i18n-filter');
     const adminSortSelect = document.getElementById('admin-sort-select');
     const liveSearchProduct = document.getElementById('liveSearchProduct');
     const adminProductGrid = document.getElementById('adminProductGrid');
@@ -390,7 +636,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         row.dataset.id = escapeHtml(v.id);
         row.innerHTML = `
           <span class="v-order-num">${idx + 1}</span>
-          <input type="text" class="v-name-input" placeholder="اسم الرائحة (مثال: مسك أبيض)" value="${escapeHtml(v.name || '')}" oninput="updateVariantName(${idx}, this.value)" required />
+          <input type="text" class="v-name-input" placeholder="اسم الرائحة (عربي)" value="${escapeHtml(v.name || '')}" oninput="updateVariantName(${idx}, this.value)" required />
+          <input type="text" class="v-en-name-input" placeholder="English label (optional)" value="${escapeHtml(v.enName || '')}" oninput="updateVariantEnName(${idx}, this.value)" />
           <label class="v-avail-label" title="حالة توفر هذه الرائحة">
             <input type="checkbox" class="v-avail-input" ${v.isAvailable !== false ? 'checked' : ''} onchange="updateVariantAvail(${idx}, this.checked)" />
             <span>متاح</span>
@@ -413,12 +660,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
     }
 
-    window.addVariantRow = function(name = '', id = '', isAvailable = true) {
+    window.addVariantRow = function(name = '', id = '', isAvailable = true, enName = '') {
       const existingIds = new Set(currentVariants.map(v => v.id).filter(Boolean));
       const finalId = id || (name ? generateSafeVariantId(name, existingIds) : generateSafeVariantId('', existingIds));
       currentVariants.push({
         id: finalId,
         name: name,
+        enName: enName,
         isAvailable: isAvailable !== false,
         price: null
       });
@@ -437,6 +685,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         const otherIds = new Set(currentVariants.map((v, i) => i !== idx ? v.id : null).filter(Boolean));
         currentVariants[idx].id = generateSafeVariantId(value, otherIds);
       }
+    };
+
+    window.updateVariantEnName = function(idx, value) {
+      if (!currentVariants[idx]) return;
+      currentVariants[idx].enName = value;
     };
 
     window.updateVariantAvail = function(idx, isAvail) {
@@ -537,6 +790,56 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       if (activeEl) activeEl.textContent = rawProducts.filter(p => !p.isHidden && !p.isSoldOut).length;
       if (soldoutEl) soldoutEl.textContent = rawProducts.filter(p => p.isSoldOut).length;
       if (saleEl) saleEl.textContent = rawProducts.filter(p => p.onSale || p.originalPrice || p.discount).length;
+
+      // English Translation Completeness Audit across all active (non-hidden) products
+      const activeProds = rawProducts.filter(p => !p.isHidden);
+      let completeCount = 0;
+      let incompleteCount = 0;
+      let missingCount = 0;
+      const issueRows = [];
+
+      activeProds.forEach(p => {
+        const res = getProductEnAudit(p);
+        if (res.status === 'complete') completeCount++;
+        else if (res.status === 'incomplete') {
+          incompleteCount++;
+          issueRows.push({ prod: p, audit: res });
+        } else {
+          missingCount++;
+          issueRows.push({ prod: p, audit: res });
+        }
+      });
+
+      const aActive = document.getElementById('audit-active');
+      const aOk = document.getElementById('audit-complete');
+      const aInc = document.getElementById('audit-incomplete');
+      const aMiss = document.getElementById('audit-missing');
+      const listEl = document.getElementById('i18nAuditList');
+      if (aActive) aActive.textContent = activeProds.length;
+      if (aOk) aOk.textContent = completeCount;
+      if (aInc) aInc.textContent = incompleteCount;
+      if (aMiss) aMiss.textContent = missingCount;
+
+      if (listEl) {
+        if (issueRows.length === 0) {
+          listEl.innerHTML = '<div style="font-size:0.82rem;color:#065f46;font-weight:700;">جميع المنتجات النشطة مكتملة الترجمة الإنجليزية.</div>';
+        } else {
+          listEl.innerHTML = issueRows.map(item => `
+            <div class="i18n-audit-row">
+              <div>
+                <strong>${escapeHtml(item.prod.name || item.prod.id)}</strong>
+                <span style="color:#6b7280;font-family:monospace;font-size:0.74rem;margin-inline-start:6px;">${escapeHtml(item.prod.id)}</span>
+                <div style="font-size:0.75rem;color:${item.audit.status === 'missing' ? '#991b1b' : '#92400e'};margin-top:2px;">
+                  ${item.audit.status === 'missing' ? 'مفقودة' : 'ناقصة'}: ${escapeHtml(item.audit.missingFields.join('، '))}
+                </div>
+              </div>
+              <button type="button" class="admin-p-btn admin-btn-edit" style="flex:0 0 auto;padding:5px 10px;" onclick="startProductEdit('${escapeHtml(item.prod.id)}'); switchProductLangTab('en');">
+                <i class="fas fa-language"></i> استكمال الترجمة
+              </button>
+            </div>
+          `).join('');
+        }
+      }
     }
 
     window.exportProductsCSV = function() {
@@ -592,11 +895,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         return;
       }
 
+      const currentI18nFilter = adminI18nFilter ? adminI18nFilter.value : 'all';
       let filtered = rawProducts.filter(p => {
         const normCat = normalizeCategory(p.category);
         const matchesCat = (currentFilter === 'all' || normCat === currentFilter);
-        const matchesSearch = (p.name || '').toLowerCase().includes(searchQuery);
-        return matchesCat && matchesSearch;
+        const enName = (p.localizedContent && p.localizedContent.en && p.localizedContent.en.name) || '';
+        const matchesSearch = (p.name || '').toLowerCase().includes(searchQuery) || enName.toLowerCase().includes(searchQuery) || (p.id || '').toLowerCase().includes(searchQuery);
+        const audit = getProductEnAudit(p);
+        const matchesI18n = (currentI18nFilter === 'all' || audit.status === currentI18nFilter);
+        return matchesCat && matchesSearch && matchesI18n;
       });
 
       if (currentSort === 'price-asc') {
@@ -612,8 +919,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       filtered.forEach(d => {
         const normCat = normalizeCategory(d.category);
+        const enAudit = getProductEnAudit(d);
         
         let badgesHtml = '';
+        if (enAudit.status === 'complete') {
+          badgesHtml += '<span class="admin-badge admin-badge-en-ok" title="الترجمة الإنجليزية مكتملة">EN ✓</span>';
+        } else if (enAudit.status === 'incomplete') {
+          badgesHtml += `<span class="admin-badge admin-badge-en-incomplete" title="ترجمة ناقصة: ${escapeHtml(enAudit.missingFields.join(', '))}">EN ناقصة</span>`;
+        } else {
+          badgesHtml += '<span class="admin-badge admin-badge-en-missing" title="الترجمة الإنجليزية مفقودة">EN مفقودة</span>';
+        }
         if(d.hasVariants && Array.isArray(d.variants) && d.variants.length > 0) {
           badgesHtml += `<span class="admin-badge admin-badge-variants" title="يحتوي على ${d.variants.length} خيارات روائح"><i class="fas fa-spray-can"></i> ${d.variants.length} روائح</span>`;
         }
@@ -686,6 +1001,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     if (adminFilterSelect) adminFilterSelect.addEventListener('change', renderProducts);
+    if (adminI18nFilter) adminI18nFilter.addEventListener('change', renderProducts);
     if (adminSortSelect) adminSortSelect.addEventListener('change', renderProducts);
     if (liveSearchProduct) liveSearchProduct.addEventListener('input', renderProducts);
 
@@ -702,14 +1018,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       productForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!db) return;
+        hideFormBanner();
+        const editIdEarly = editIdEl ? editIdEl.value : '';
+        const resetBtnLabel = () => {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = editIdEarly ? '<i class="fas fa-check"></i> حفظ تعديلات المستحضر' : '<i class="fas fa-plus"></i> إضافة المستحضر للرفوف';
+        };
         saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
         saveBtn.disabled = true;
 
         const name = document.getElementById('p-name').value.trim();
-        if (!name) {
-          alert('يرجى إدخال اسم المستحضر (لا يمكن ترك اسم المنتج فارغاً).');
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = editIdEl && editIdEl.value ? '<i class="fas fa-check"></i> حفظ تعديلات المستحضر' : '<i class="fas fa-plus"></i> إضافة المستحضر للرفوف';
+        const description = document.getElementById('p-description').value.trim();
+        if (!name || !description) {
+          switchProductLangTab('ar');
+          showFormBanner('error', 'يرجى إدخال الاسم والوصف العربي للمنتج.');
+          resetBtnLabel();
           return;
         }
         const price = parseFloat(document.getElementById('p-price').value) || 0;
@@ -718,7 +1041,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         const category = document.getElementById('p-category').value;
         const rating = parseFloat(document.getElementById('p-rating').value) || 5;
         const image = document.getElementById('p-image').value.trim();
-        const description = document.getElementById('p-description').value.trim();
+
+        const enName = (document.getElementById('p-en-name')?.value || '').trim();
+        const enShortDesc = (document.getElementById('p-en-shortDescription')?.value || '').trim();
+        const enDesc = (document.getElementById('p-en-description')?.value || '').trim();
+        const enSeoTitle = (document.getElementById('p-en-seoTitle')?.value || '').trim();
+        const enSeoDesc = (document.getElementById('p-en-seoDescription')?.value || '').trim();
+        const secOverview = (document.getElementById('p-en-sec-overview')?.value || '').trim();
+        const secFeaturesLines = (document.getElementById('p-en-sec-features')?.value || '').split('\n').map(l => l.replace(/^[-*•\s]+/, '').trim()).filter(Boolean);
+        const secUsageLines = (document.getElementById('p-en-sec-usage')?.value || '').split('\n').map(l => l.replace(/^[-*•\s\d.)]+/, '').trim()).filter(Boolean);
+        const secIngredients = (document.getElementById('p-en-sec-ingredients')?.value || '').trim();
+        const secResults = (document.getElementById('p-en-sec-results')?.value || '').trim();
         
         const bestSeller = document.getElementById('p-bestSeller').checked;
         const onSale = document.getElementById('p-onSale').checked;
@@ -784,11 +1117,81 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           }
         }
 
+        const existingProdForEdit = editId ? rawProducts.find(p => p.id === editId) : null;
+        const existingStaticEn = editId ? legacyEnRegistry[editId] : null;
+        const hasEnNameReady = isValidEnValue(enName) || (existingStaticEn && isValidEnValue(existingStaticEn.name));
+        const hasEnDescReady = isValidEnValue(enDesc) || (existingStaticEn && existingStaticEn.hasDescription);
+
+        // Reject Arabic script mistakenly typed inside any English field
+        const enFieldsToCheck = [
+          enName,
+          enDesc,
+          enShortDesc,
+          enSeoTitle,
+          enSeoDesc,
+          secOverview,
+          secIngredients,
+          secResults,
+          ...secFeaturesLines,
+          ...secUsageLines,
+        ];
+        if (enFieldsToCheck.some((val) => val && ARABIC_RE.test(val))) {
+          switchProductLangTab('en');
+          showFormBanner('error', 'يرجى كتابة حقول English Content باللغة الإنجليزية فقط دون نصوص عربية.');
+          resetBtnLabel();
+          return;
+        }
+
+        // Block publishing visible product without valid English name & description
+        if (!isHidden && (!hasEnNameReady || !hasEnDescReady)) {
+          switchProductLangTab('en');
+          showFormBanner('error', 'لا يمكن نشر منتج مرئي بدون اسم ووصف إنجليزي صالح (أو فعّلي خيار «إخفاء المنتج من المتجر» لحفظه كمسودة).');
+          resetBtnLabel();
+          return;
+        }
+
         const payload = {
           name, price, originalPrice: originalPrice || '', discount: discount || '', category, rating, image, description,
           bestSeller, onSale, isSoldOut, isHidden,
           hasVariants: Boolean(hasVariants)
         };
+
+        // Build localizedContent.en safely preserving untouched fields on edit
+        const existingDynEn = (existingProdForEdit && existingProdForEdit.localizedContent && existingProdForEdit.localizedContent.en)
+          ? { ...existingProdForEdit.localizedContent.en }
+          : {};
+        const variantLabels = { ...(existingDynEn.variantLabels || {}) };
+        if (hasVariants) {
+          variantsPayload.forEach((vp, i) => {
+            const rawEnLabel = (currentVariants[i] && currentVariants[i].enName ? String(currentVariants[i].enName).trim() : '');
+            if (rawEnLabel && !ARABIC_RE.test(rawEnLabel)) {
+              variantLabels[vp.id] = rawEnLabel;
+            }
+          });
+        }
+
+        const structuredSections = [];
+        if (secOverview) structuredSections.push({ id: 'overview', title: 'Product Overview', paragraphs: [secOverview], bullets: [] });
+        if (secFeaturesLines.length > 0) structuredSections.push({ id: 'features', title: 'Key Benefits', paragraphs: [], bullets: secFeaturesLines });
+        if (secUsageLines.length > 0) structuredSections.push({ id: 'usage', title: 'How to Use', paragraphs: [], bullets: secUsageLines });
+        if (secIngredients) structuredSections.push({ id: 'ingredients', title: 'Ingredients', paragraphs: [secIngredients], bullets: [] });
+        if (secResults) structuredSections.push({ id: 'results', title: 'Expected Results', paragraphs: [secResults], bullets: [] });
+
+        const enPayload = { ...existingDynEn };
+        if (enName) enPayload.name = enName;
+        if (enShortDesc) enPayload.shortDescription = enShortDesc; else delete enPayload.shortDescription;
+        if (enDesc) enPayload.description = enDesc;
+        if (enSeoTitle) enPayload.seoTitle = enSeoTitle; else delete enPayload.seoTitle;
+        if (enSeoDesc) enPayload.seoDescription = enSeoDesc; else delete enPayload.seoDescription;
+        if (secFeaturesLines.length > 0) enPayload.highlights = secFeaturesLines; else if (editId && !secFeaturesLines.length && existingDynEn.highlights) delete enPayload.highlights;
+        if (secUsageLines.length > 0) enPayload.usageInstructions = secUsageLines; else if (editId && !secUsageLines.length && existingDynEn.usageInstructions) delete enPayload.usageInstructions;
+        if (secIngredients) enPayload.ingredientsNote = secIngredients; else if (editId && !secIngredients && existingDynEn.ingredientsNote) delete enPayload.ingredientsNote;
+        if (structuredSections.length > 0) enPayload.structuredSections = structuredSections; else delete enPayload.structuredSections;
+        if (Object.keys(variantLabels).length > 0) enPayload.variantLabels = variantLabels; else delete enPayload.variantLabels;
+
+        if (Object.keys(enPayload).length > 0) {
+          payload.localizedContent = { en: enPayload };
+        }
 
         if (stockQuantity !== null) {
           payload.stockQuantity = stockQuantity;
@@ -798,16 +1201,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
         if (!editId) {
           const existingSlugs = new Set(rawProducts.map(p => p.slug).filter(Boolean));
+          const slugSource = enName || name;
           payload.slug = (typeof window.getProductSlug === 'function')
-            ? window.getProductSlug({ name })
-            : generateProductSlug(name, existingSlugs);
+            ? window.getProductSlug({ name: slugSource })
+            : generateProductSlug(slugSource, existingSlugs);
         } else {
-          const currentProd = rawProducts.find(p => p.id === editId);
+          const currentProd = existingProdForEdit;
           if (currentProd && !currentProd.slug) {
             const existingSlugs = new Set(rawProducts.filter(p => p.id !== editId).map(p => p.slug).filter(Boolean));
+            const slugSource = enName || name;
             payload.slug = (typeof window.getProductSlug === 'function')
-              ? window.getProductSlug({ id: editId, name })
-              : generateProductSlug(name, existingSlugs);
+              ? window.getProductSlug({ id: editId, name: slugSource })
+              : generateProductSlug(slugSource, existingSlugs);
           }
         }
 
@@ -823,13 +1228,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           if(editId) {
             await db.ref(`products/${editId}`).update(payload);
             logAdminAction('تم تعديل المنتج: ' + name);
+            showFormBanner('ok', 'تم حفظ تعديلات المنتج وترجمته بنجاح.');
           } else {
             await db.ref('products').push().set(payload);
             logAdminAction('تمت إضافة منتج جديد: ' + name);
+            showFormBanner(isHidden ? 'warn' : 'ok', isHidden ? 'تم حفظ المنتج كمسودة مخفية (يرجى استكمال الترجمة الإنجليزية قبل إظهاره).' : 'تمت إضافة المنتج بالعربية والإنجليزية بنجاح.');
           }
-          resetProductForm();
+          resetProductForm(true);
         } catch(err) {
-          alert('خطأ أثناء حفظ المنتج. يرجى المحاولة لاحقاً.');
+          showFormBanner('error', 'خطأ أثناء حفظ المنتج. يرجى المحاولة لاحقاً.');
         } finally {
           saveBtn.disabled = false;
         }
@@ -861,15 +1268,43 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         stockEl.value = (p.stockQuantity !== undefined && p.stockQuantity !== null) ? p.stockQuantity : '';
       }
 
-      // تحميل الـ Variants الحالية للمنتج بدقة
+      // تحميل الترجمة الإنجليزية الديناميكية إن وجدت
+      const dynEn = (p.localizedContent && p.localizedContent.en) || {};
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+      setVal('p-en-name', dynEn.name || '');
+      setVal('p-en-shortDescription', dynEn.shortDescription || '');
+      setVal('p-en-description', dynEn.description || '');
+      setVal('p-en-seoTitle', dynEn.seoTitle || '');
+      setVal('p-en-seoDescription', dynEn.seoDescription || '');
+      const secs = Array.isArray(dynEn.structuredSections) ? dynEn.structuredSections : [];
+      const findSec = (id) => secs.find(s => s && s.id === id);
+      const ovSec = findSec('overview');
+      const ftSec = findSec('features');
+      const usSec = findSec('usage');
+      const igSec = findSec('ingredients');
+      const rsSec = findSec('results');
+      setVal('p-en-sec-overview', ovSec && Array.isArray(ovSec.paragraphs) ? ovSec.paragraphs.join('\n\n') : '');
+      setVal('p-en-sec-features', ftSec && Array.isArray(ftSec.bullets) ? ftSec.bullets.join('\n') : (Array.isArray(dynEn.highlights) ? dynEn.highlights.join('\n') : ''));
+      setVal('p-en-sec-usage', usSec && Array.isArray(usSec.bullets) ? usSec.bullets.join('\n') : (Array.isArray(dynEn.usageInstructions) ? dynEn.usageInstructions.join('\n') : ''));
+      setVal('p-en-sec-ingredients', igSec && Array.isArray(igSec.paragraphs) ? igSec.paragraphs.join('\n') : (dynEn.ingredientsNote || ''));
+      setVal('p-en-sec-results', rsSec && Array.isArray(rsSec.paragraphs) ? rsSec.paragraphs.join('\n\n') : '');
+      updateEnPreviewAndBadge();
+
+      // تحميل الـ Variants الحالية للمنتج بدقة مع أسمائها الإنجليزية
       const hasVariants = Boolean(p.hasVariants);
       const rawVariants = Array.isArray(p.variants) ? p.variants : [];
-      currentVariants = rawVariants.map(v => ({
-        id: String(v.id || '').trim() || generateSafeVariantId(v.name, new Set()),
-        name: String(v.name || '').trim(),
-        isAvailable: v.isAvailable !== false,
-        price: v.price !== undefined ? v.price : null
-      }));
+      const dynVarLabels = dynEn.variantLabels || {};
+      const statVarLabels = (legacyEnRegistry[key] && legacyEnRegistry[key].variantLabels) || {};
+      currentVariants = rawVariants.map(v => {
+        const vid = String(v.id || '').trim() || generateSafeVariantId(v.name, new Set());
+        return {
+          id: vid,
+          name: String(v.name || '').trim(),
+          enName: dynVarLabels[vid] || statVarLabels[vid] || '',
+          isAvailable: v.isAvailable !== false,
+          price: v.price !== undefined ? v.price : null
+        };
+      });
       toggleVariantsAdmin(hasVariants);
       renderVariantRows();
 
@@ -880,8 +1315,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       window.scrollTo({top: 0, behavior: 'smooth'});
     };
 
-    function resetProductForm(){
+    function resetProductForm(keepBanner){
       if (productForm) productForm.reset();
+      if (!keepBanner) hideFormBanner();
       const stockEl = document.getElementById('p-stockQuantity');
       if (stockEl) stockEl.value = '';
       if (editIdEl) editIdEl.value = '';
@@ -892,10 +1328,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       currentVariants = [];
       toggleVariantsAdmin(false);
       renderVariantRows();
+      updateEnPreviewAndBadge();
+      switchProductLangTab('ar');
       if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-plus"></i> إضافة المستحضر للرفوف';
       if (cancelEditBtn) cancelEditBtn.style.display = 'none';
     }
-    if (cancelEditBtn) cancelEditBtn.addEventListener('click', resetProductForm);
+    if (cancelEditBtn) cancelEditBtn.addEventListener('click', () => resetProductForm(false));
 
     window.deleteProduct = async function(key) {
       if(!confirm('هل أنتِ موقنة بحذف هذا المستحضر التجميلي نهائياً من رفوف داندي؟')) return;

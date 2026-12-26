@@ -666,7 +666,8 @@ export function generateOrderConfirmationText(
   const financials = calculateOrderFinancials(order);
   const dateStr = formatCairoDateTime(order?.timestamp);
   const gov = order?.governorate || '';
-  const city = order?.city || '';
+  const area = order?.area || order?.shipping?.area || '';
+  const city = [order?.city || '', area].filter(Boolean).join(' — ');
   const address = order?.address || '';
   const phone = order?.phone || '';
   const isDiag = typeof options === 'object' && options?.isDiagnostic ? true : Boolean(orderId.startsWith('diag_') || invoiceCode.startsWith('DIAG-'));
@@ -786,7 +787,8 @@ export function generateOrderConfirmationEmail(
 
   const financials = calculateOrderFinancials(order);
   const gov = order?.governorate || '';
-  const city = order?.city || '';
+  const area = order?.area || order?.shipping?.area || '';
+  const city = [order?.city || '', area].filter(Boolean).join(' — ');
   const address = order?.address || '';
   const phone = order?.phone || '';
   const cairoDateStr = formatCairoDateTime(order?.timestamp);
@@ -914,7 +916,8 @@ export function generateOrderStatusEmail(
   const invoiceAccessToken = typeof options === 'string' ? options : options?.invoiceAccessToken;
   const invoiceCode = order?.invoiceCode || orderId;
   const gov = order?.governorate || '';
-  const city = order?.city || '';
+  const area = order?.area || order?.shipping?.area || '';
+  const city = [order?.city || '', area].filter(Boolean).join(' — ');
   const isDiag = typeof options === 'object' && options?.isDiagnostic ? true : Boolean(orderId.startsWith('diag_') || invoiceCode.startsWith('DIAG-'));
   const financials = calculateOrderFinancials(order);
   const cairoDateStr = formatCairoDateTime(order?.timestamp);

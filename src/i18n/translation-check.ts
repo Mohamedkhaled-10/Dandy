@@ -17,6 +17,7 @@
 import { CATEGORY_TAXONOMY } from '../utils/categories';
 import type { Article } from '../utils/articles';
 import type { Product } from '../utils/products';
+import { auditProductEnglishTranslation } from '../utils/product-localization';
 import { EN_ARTICLE_CONTENT } from './content/en/articles';
 import { EN_CATEGORY_CONTENT } from './content/en/categories';
 import { EN_PRODUCT_CONTENT } from './content/en/products';
@@ -124,23 +125,18 @@ export function runLocalizationCompletenessAudit(
     }
   }
 
-  // 3. Active Products check
+  // 3. Active Products check (Dynamic localizedContent.en first, then static EN_PRODUCT_CONTENT)
   const activeProducts = (input.products || []).filter((p) => !p.isHidden);
   const missingProductIds: string[] = [];
   const incompleteProducts: Array<{ productId: string; missingFields: string[] }> = [];
   let translatedProductsCount = 0;
 
   for (const prod of activeProducts) {
-    const entry = enProducts[prod.id];
-    if (!entry) {
+    const audit = auditProductEnglishTranslation(prod, enProducts[prod.id]);
+    if (audit.status === 'missing') {
       missingProductIds.push(prod.id);
-      continue;
-    }
-    const missingFields: string[] = [];
-    if (!entry.name || !entry.name.trim()) missingFields.push('name');
-    if (!entry.description || !entry.description.trim()) missingFields.push('description');
-    if (missingFields.length > 0) {
-      incompleteProducts.push({ productId: prod.id, missingFields });
+    } else if (audit.status === 'incomplete') {
+      incompleteProducts.push({ productId: prod.id, missingFields: audit.missingFields });
     } else {
       translatedProductsCount++;
     }

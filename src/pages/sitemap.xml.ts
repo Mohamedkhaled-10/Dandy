@@ -14,6 +14,7 @@ import { buildHreflangAlternates } from '../i18n/metadata';
 import { EN_ARTICLE_CONTENT } from '../i18n/content/en/articles';
 import { EN_CATEGORY_CONTENT } from '../i18n/content/en/categories';
 import { EN_PRODUCT_CONTENT } from '../i18n/content/en/products';
+import { auditProductEnglishTranslation } from '../utils/product-localization';
 
 // XML special character escaping to ensure valid markup
 function escapeXml(unsafe: string): string {
@@ -70,8 +71,8 @@ export const GET: APIRoute = async () => {
     const activeProducts = products.filter((p) => !p.isHidden && Boolean(p.resolvedSlug));
 
     for (const prod of activeProducts) {
-      const enProd = EN_PRODUCT_CONTENT[prod.id];
-      const hasEn = Boolean(enProd?.name?.trim() && enProd?.description?.trim());
+      const audit = auditProductEnglishTranslation(prod, EN_PRODUCT_CONTENT[prod.id]);
+      const hasEn = audit.hasName && audit.hasDescription;
       addPair(`/product/${encodeURIComponent(prod.resolvedSlug)}`, hasEn);
     }
   } catch (error) {

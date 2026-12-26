@@ -38,6 +38,12 @@ import { extractArabicProductContent } from './ar/products';
 import { EN_PRODUCT_CONTENT } from './en/products';
 import { extractArabicArticleContent } from './ar/articles';
 import { EN_ARTICLE_CONTENT } from './en/articles';
+import {
+  resolveEffectiveEnglishContent,
+  resolveEnglishProductNameSafe,
+  resolveEnglishVariantLabelSafe,
+  type EnglishContentSource,
+} from '../../utils/product-localization';
 
 export interface LocalizedProductView {
   /** Exact source product preserved intact (price, id, stock, slug, variants, discount). */
@@ -47,6 +53,8 @@ export interface LocalizedProductView {
   localization: {
     hasTranslation: boolean;
     fallbackUsed: boolean;
+    source?: EnglishContentSource;
+    isComplete?: boolean;
     content: ProductLocalizedContent;
     variants: Array<{
       id: string;
@@ -125,11 +133,34 @@ export function resolveLocalizedProduct(
   }
 
   const enCatalog = options.customEnCatalog || EN_PRODUCT_CONTENT;
-  const enEntry = product.id ? enCatalog[product.id] : undefined;
+  const staticEnEntry = product.id ? enCatalog[product.id] : undefined;
   const fallbackAllowed = options.fallbackToArabicWhenMissing === true;
 
-  if (enEntry) {
-    const enVariantMap = enEntry.variantLabels || {};
+  const effective = resolveEffectiveEnglishContent(product, staticEnEntry);
+  const safeName = resolveEnglishProductNameSafe(product, staticEnEntry);
+
+  const resolvedVariants = normalizedVariants.map((v) => {
+    const resolved = resolveEnglishVariantLabelSafe(
+      v.id,
+      v.name,
+      product.localizedContent?.en?.variantLabels,
+      staticEnEntry?.variantLabels
+    );
+    return {
+      id: v.id,
+      sourceName: v.name,
+      localizedName: resolved.hasTranslation
+        ? resolved.label
+        : fallbackAllowed
+          ? v.name
+          : resolved.label,
+      isAvailable: v.isAvailable !== false,
+      price: typeof v.price === 'number' ? v.price : null,
+      hasVariantTranslation: resolved.hasTranslation,
+    };
+  });
+
+  if (effective.hasValidName && effective.content) {
     return {
       product,
       categorySlug,
@@ -137,21 +168,14 @@ export function resolveLocalizedProduct(
       localization: {
         hasTranslation: true,
         fallbackUsed: false,
+        source: effective.source,
+        isComplete: effective.hasValidName && effective.hasValidDescription,
         content: {
-          ...enEntry,
+          ...effective.content,
           productId: product.id,
+          name: effective.name || safeName.name,
         },
-        variants: normalizedVariants.map((v) => {
-          const translatedLabel = enVariantMap[v.id];
-          return {
-            id: v.id,
-            sourceName: v.name,
-            localizedName: translatedLabel || v.name,
-            isAvailable: v.isAvailable !== false,
-            price: typeof v.price === 'number' ? v.price : null,
-            hasVariantTranslation: Boolean(translatedLabel),
-          };
-        }),
+        variants: resolvedVariants,
       },
     };
   }
@@ -160,9 +184,16 @@ export function resolveLocalizedProduct(
     ? { ...arContent }
     : {
         productId: product.id,
-        name: `[untranslated:en:product:${product.id}:name]`,
-        description: '',
-        variantLabels: {},
+        name: safeName.name,
+        ...(effective.shortDescription ? { shortDescription: effective.shortDescription } : {}),
+        description: effective.description || '',
+        ...(effective.highlights.length > 0 ? { highlights: effective.highlights } : {}),
+        ...(effective.usageInstructions.length > 0 ? { usageInstructions: effective.usageInstructions } : {}),
+        ...(effective.ingredientsNote ? { ingredientsNote: effective.ingredientsNote } : {}),
+        ...(effective.structuredSections.length > 0 ? { structuredSections: effective.structuredSections } : {}),
+        ...(effective.seoTitle ? { seoTitle: effective.seoTitle } : {}),
+        ...(effective.seoDescription ? { seoDescription: effective.seoDescription } : {}),
+        variantLabels: effective.variantLabels,
       };
 
   return {
@@ -171,16 +202,11 @@ export function resolveLocalizedProduct(
     locale: 'en',
     localization: {
       hasTranslation: false,
-      fallbackUsed: fallbackAllowed,
+      fallbackUsed: true,
+      source: effective.source,
+      isComplete: false,
       content,
-      variants: normalizedVariants.map((v) => ({
-        id: v.id,
-        sourceName: v.name,
-        localizedName: fallbackAllowed ? v.name : `[untranslated:en:variant:${v.id}]`,
-        isAvailable: v.isAvailable !== false,
-        price: typeof v.price === 'number' ? v.price : null,
-        hasVariantTranslation: false,
-      })),
+      variants: resolvedVariants,
     },
   };
 }

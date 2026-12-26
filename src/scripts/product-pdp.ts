@@ -9,6 +9,11 @@ import type { CampaignPricingResult } from '../utils/pink-friday-server';
 import type { Locale } from '../i18n/types';
 import { EN_PRODUCT_CONTENT } from '../i18n/content/en/products';
 import {
+  isValidEnglishText,
+  resolveEffectiveEnglishContent,
+  SAFE_EN_DESCRIPTION_UNAVAILABLE,
+} from '../utils/product-localization';
+import {
   FALLBACK_PRODUCT_IMAGE,
   isProductSoldOut,
   normalizeProductVariants,
@@ -327,41 +332,86 @@ export function parseDescriptionSections(rawDescription?: string): ParsedDescrip
 }
 
 export function resolveLocalizedParsedDescription(
-  product: Pick<Product, 'id' | 'description'>,
+  product: Pick<Product, 'id' | 'description' | 'localizedContent'>,
   locale: Locale = 'ar'
 ): ParsedDescriptionResult {
-  if (locale === 'en' && product.id && EN_PRODUCT_CONTENT[product.id]) {
-    const enEntry = EN_PRODUCT_CONTENT[product.id];
-    const sections: DescriptionSection[] = (enEntry.structuredSections || []).map((s) => ({
-      id: s.id,
-      title: s.title,
-      paragraphs: [...(s.paragraphs || [])],
-      bullets: [...(s.bullets || [])],
-    }));
-    const leadIntro =
-      enEntry.shortDescription ||
-      sections[0]?.paragraphs[0] ||
-      sections[0]?.bullets[0] ||
-      enEntry.description ||
-      'Daily botanical care formula from Dandy Cosmetics Egypt.';
+  if (locale === 'en') {
+    const staticEn = product.id ? EN_PRODUCT_CONTENT[product.id] : undefined;
+    const effective = resolveEffectiveEnglishContent(product, staticEn);
+
+    if (effective.hasValidDescription) {
+      const sections: DescriptionSection[] = (effective.structuredSections || []).map((s) => ({
+        id: s.id,
+        title: s.title,
+        paragraphs: [...(s.paragraphs || [])],
+        bullets: [...(s.bullets || [])],
+      }));
+
+      // If no explicit structured sections exist, build clean English overview from dynamic/static description
+      if (sections.length === 0 && effective.description) {
+        const paraChunks = effective.description
+          .split(/\n\s*\n/)
+          .map((chunk) => chunk.trim())
+          .filter((chunk) => chunk.length > 0 && isValidEnglishText(chunk));
+        if (paraChunks.length > 0) {
+          sections.push({
+            id: 'overview',
+            title: 'Product Overview',
+            paragraphs: paraChunks,
+            bullets: [],
+          });
+        }
+      }
+
+      if (effective.highlights.length > 0 && !sections.some((s) => s.id === 'features')) {
+        sections.push({
+          id: 'features',
+          title: 'Key Benefits',
+          paragraphs: [],
+          bullets: [...effective.highlights],
+        });
+      }
+
+      if (effective.ingredientsNote && !sections.some((s) => s.id === 'ingredients')) {
+        sections.push({
+          id: 'ingredients',
+          title: 'Ingredients',
+          paragraphs: [effective.ingredientsNote],
+          bullets: [],
+        });
+      }
+
+      if (effective.usageInstructions.length > 0 && !sections.some((s) => s.id === 'usage')) {
+        sections.push({
+          id: 'usage',
+          title: 'How to Use',
+          paragraphs: [],
+          bullets: [...effective.usageInstructions],
+        });
+      }
+
+      const leadIntro =
+        effective.shortDescription ||
+        sections[0]?.paragraphs[0] ||
+        sections[0]?.bullets[0] ||
+        effective.description ||
+        SAFE_EN_DESCRIPTION_UNAVAILABLE;
+
+      return {
+        hasCustomDescription: sections.length > 0 || Boolean(effective.description),
+        leadIntro,
+        sections,
+      };
+    }
+
+    // NEVER parse Arabic product.description as English when English content is missing
     return {
-      hasCustomDescription: sections.length > 0 || Boolean(enEntry.description),
-      leadIntro,
-      sections:
-        sections.length > 0
-          ? sections
-          : enEntry.description
-            ? [
-                {
-                  id: 'overview',
-                  title: 'Product Overview',
-                  paragraphs: [enEntry.description],
-                  bullets: [],
-                },
-              ]
-            : [],
+      hasCustomDescription: false,
+      leadIntro: SAFE_EN_DESCRIPTION_UNAVAILABLE,
+      sections: [],
     };
   }
+
   return parseDescriptionSections(product.description);
 }
 
@@ -452,11 +502,17 @@ export function extractProductHighlights(
     });
   }
 
-  if (locale === 'en' && product.id && EN_PRODUCT_CONTENT[product.id]?.highlights?.length) {
-    const enHighlights = EN_PRODUCT_CONTENT[product.id].highlights || [];
+  if (locale === 'en') {
+    const staticEn = product.id ? EN_PRODUCT_CONTENT[product.id] : undefined;
+    const effective = resolveEffectiveEnglishContent(product, staticEn);
+    const enHighlights = effective.highlights.length > 0
+      ? effective.highlights
+      : (parsed.sections.find((s) => s.id === 'features')?.bullets || []).filter((b) =>
+          isValidEnglishText(b)
+        );
     for (let i = 0; i < Math.min(2, enHighlights.length); i++) {
       const bullet = enHighlights[i];
-      if (bullet.length <= 92) {
+      if (bullet.length <= 92 && isValidEnglishText(bullet)) {
         items.push({
           id: `feature-${i}`,
           icon: 'sparkles',
@@ -474,7 +530,7 @@ export function extractProductHighlights(
           items.push({
             id: `feature-${i}`,
             icon: 'sparkles',
-            label: locale === 'en' ? 'Key Benefit' : 'ميزة مذكورة',
+            label: 'ميزة مذكورة',
             value: bullet,
           });
         }

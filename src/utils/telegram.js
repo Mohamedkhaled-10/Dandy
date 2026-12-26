@@ -155,7 +155,7 @@ export function formatOrderMessage(order, orderId = null) {
 • <b>الاسم:</b> ${customerName}
 • <b>الهاتف:</b> <code>${customerPhone}</code>
 • <b>المحافظة:</b> ${gov}
-• <b>المدينة/المركز:</b> ${city}
+• <b>المدينة/المركز:</b> ${city}${(order.area || order.shipping?.area) ? ` (${escapeHtml(order.area || order.shipping?.area)})` : ''}
 ────────────────
 🛍 <b>المنتجات المطلوبة</b>${productsSection}
 ────────────────

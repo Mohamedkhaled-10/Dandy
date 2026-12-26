@@ -1,6 +1,13 @@
 // src/utils/products.ts
 // Server-side Product Data Service & Deterministic Slug Resolution
 
+import {
+  extractDynamicLocalizedContent,
+  isValidEnglishText,
+  SAFE_EN_PRODUCT_NAME_FALLBACK,
+  type ProductLocalizedContentMap,
+} from './product-localization';
+
 export interface VariantItem {
   id: string;
   name: string;
@@ -31,6 +38,41 @@ export interface Product {
   hasVariants?: boolean;
   variantType?: string;
   variants?: VariantItem[] | Record<string, VariantItem>;
+  localizedContent?: ProductLocalizedContentMap;
+}
+
+function mapRawProductToModel(
+  id: string,
+  rawProd: Record<string, any>,
+  resolvedSlug: string,
+  defaultImage: string
+): Product {
+  const localizedContent = extractDynamicLocalizedContent(rawProd.localizedContent, id);
+  return {
+    id,
+    name: rawProd.name || 'منتج داندي',
+    slug: rawProd.slug || undefined,
+    resolvedSlug,
+    description: rawProd.description || '',
+    price: parseFloat(rawProd.price) || 0,
+    originalPrice: rawProd.originalPrice || undefined,
+    discount: rawProd.discount || undefined,
+    category: rawProd.category || 'Skin care',
+    image: rawProd.image || defaultImage,
+    rating: rawProd.rating || 5,
+    avgRating: rawProd.avgRating !== undefined ? Number(rawProd.avgRating) : undefined,
+    reviewCount: rawProd.reviewCount !== undefined ? Number(rawProd.reviewCount) : undefined,
+    bestSeller: Boolean(rawProd.bestSeller),
+    onSale: Boolean(rawProd.onSale),
+    isSoldOut: Boolean(rawProd.isSoldOut),
+    inStock: rawProd.inStock !== false && !rawProd.isSoldOut,
+    isHidden: Boolean(rawProd.isHidden),
+    stockQuantity: rawProd.stockQuantity !== undefined ? rawProd.stockQuantity : null,
+    hasVariants: Boolean(rawProd.hasVariants),
+    variantType: rawProd.variantType || undefined,
+    variants: rawProd.variants || undefined,
+    ...(localizedContent ? { localizedContent } : {}),
+  };
 }
 
 const RTDB_URL = 'https://dandy-562fc-default-rtdb.europe-west1.firebasedatabase.app';
@@ -208,30 +250,14 @@ export async function getAllProducts(forceFresh = false): Promise<Product[]> {
       }
       seenSlugs.add(uniqueSlug);
 
-      products.push({
-        id,
-        name: rawProd.name || 'منتج داندي',
-        slug: rawProd.slug || undefined,
-        resolvedSlug: uniqueSlug,
-        description: rawProd.description || '',
-        price: parseFloat(rawProd.price) || 0,
-        originalPrice: rawProd.originalPrice || undefined,
-        discount: rawProd.discount || undefined,
-        category: rawProd.category || 'Skin care',
-        image: rawProd.image || 'https://images.unsplash.com/photo-1608248597481-496100c80836?auto=format&fit=crop&w=800&q=80',
-        rating: rawProd.rating || 5,
-        avgRating: rawProd.avgRating !== undefined ? Number(rawProd.avgRating) : undefined,
-        reviewCount: rawProd.reviewCount !== undefined ? Number(rawProd.reviewCount) : undefined,
-        bestSeller: Boolean(rawProd.bestSeller),
-        onSale: Boolean(rawProd.onSale),
-        isSoldOut: Boolean(rawProd.isSoldOut),
-        inStock: rawProd.inStock !== false && !rawProd.isSoldOut,
-        isHidden: Boolean(rawProd.isHidden),
-        stockQuantity: rawProd.stockQuantity !== undefined ? rawProd.stockQuantity : null,
-        hasVariants: Boolean(rawProd.hasVariants),
-        variantType: rawProd.variantType || undefined,
-        variants: rawProd.variants || undefined,
-      });
+      products.push(
+        mapRawProductToModel(
+          id,
+          rawProd,
+          uniqueSlug,
+          'https://images.unsplash.com/photo-1608248597481-496100c80836?auto=format&fit=crop&w=800&q=80'
+        )
+      );
     }
 
     cachedProducts = products;
@@ -279,30 +305,7 @@ export async function getProductById(id: string): Promise<Product | null> {
       const data = await res.json();
       if (data && typeof data === 'object' && !data.isHidden) {
         const resolvedSlug = getDeterministicSlug({ id, ...data });
-        return {
-          id,
-          name: data.name || 'منتج داندي',
-          slug: data.slug || undefined,
-          resolvedSlug,
-          description: data.description || '',
-          price: parseFloat(data.price) || 0,
-          originalPrice: data.originalPrice || undefined,
-          discount: data.discount || undefined,
-          category: data.category || 'Skin care',
-          image: data.image || '',
-          rating: data.rating || 5,
-          avgRating: data.avgRating !== undefined ? Number(data.avgRating) : undefined,
-          reviewCount: data.reviewCount !== undefined ? Number(data.reviewCount) : undefined,
-          bestSeller: Boolean(data.bestSeller),
-          onSale: Boolean(data.onSale),
-          isSoldOut: Boolean(data.isSoldOut),
-          inStock: data.inStock !== false && !data.isSoldOut,
-          isHidden: Boolean(data.isHidden),
-          stockQuantity: data.stockQuantity !== undefined ? data.stockQuantity : null,
-          hasVariants: Boolean(data.hasVariants),
-          variantType: data.variantType || undefined,
-          variants: data.variants || undefined,
-        };
+        return mapRawProductToModel(id, data, resolvedSlug, '');
       }
     }
   } catch (e) {
@@ -414,13 +417,23 @@ export function generateProductJsonLd(
   }
 ): Record<string, any> {
   const isEn = locale === 'en';
-  const resolvedName = localized?.name || product.name;
-  const rawDesc = localized?.description || product.description || '';
+  const rawCandidateName = localized?.name || (isEn ? product.localizedContent?.en?.name : product.name);
+  const resolvedName = isEn
+    ? isValidEnglishText(rawCandidateName)
+      ? rawCandidateName!.trim()
+      : isValidEnglishText(product.name)
+        ? product.name.trim()
+        : SAFE_EN_PRODUCT_NAME_FALLBACK
+    : rawCandidateName || product.name;
+  const rawDesc = isEn
+    ? localized?.description || product.localizedContent?.en?.description || ''
+    : localized?.description || product.description || '';
+  const strippedDesc = rawDesc
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   const cleanDescription =
-    rawDesc
-      .replace(/<[^>]*>/g, '')
-      .replace(/\s+/g, ' ')
-      .trim() ||
+    (isEn ? (isValidEnglishText(strippedDesc) ? strippedDesc : '') : strippedDesc) ||
     (isEn
       ? `${resolvedName} — Natural botanical personal care by Dandy Cosmetics Egypt.`
       : `${resolvedName} - مستحضر طبيعي فاخر للعناية بالبشرة والجسم من داندي كوزمتكس مصر.`);
