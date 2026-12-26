@@ -286,8 +286,34 @@ export const MANSOURA_PDF_AREA_NAMES: ReadonlyArray<string> = [
   'نقابة الاطباء',
 ];
 
-export const INITIAL_SHIPPING_ZONES: ReadonlyArray<ShippingZoneRecord> =
-  MANSOURA_PDF_AREA_NAMES.map((area, index) => ({
+export const DEFAULT_GHARBIA_GOVERNORATE = 'Gharbia';
+export const DEFAULT_GHARBIA_CITY = 'سمنود';
+
+/**
+ * Exact 4 additional Gharbia (Samanoud) area entries extracted verbatim from:
+ * image_f41455a8.png ("مناطق إضافية")
+ */
+export const GHARBIA_EXTRA_ZONES_DATA: ReadonlyArray<{ area: string; shippingFee: number }> = [
+  { area: 'ميت عساس', shippingFee: 15 },
+  { area: 'كفر حسان', shippingFee: 20 },
+  { area: 'كفر الثعبانيه', shippingFee: 30 },
+  { area: 'سمنود', shippingFee: 50 },
+];
+
+export const GHARBIA_INITIAL_SHIPPING_ZONES: ReadonlyArray<ShippingZoneRecord> =
+  GHARBIA_EXTRA_ZONES_DATA.map((entry, index) => ({
+    id: `dz_gharbia_samanoud_${String(index + 1).padStart(3, '0')}`,
+    governorate: DEFAULT_GHARBIA_GOVERNORATE,
+    city: DEFAULT_GHARBIA_CITY,
+    area: entry.area,
+    shippingFee: entry.shippingFee,
+    currency: SHIPPING_CURRENCY,
+    enabled: true,
+    source: 'extra_gharbia_2026',
+  }));
+
+export const INITIAL_SHIPPING_ZONES: ReadonlyArray<ShippingZoneRecord> = [
+  ...MANSOURA_PDF_AREA_NAMES.map((area, index) => ({
     id: `dz_dakahlia_mansoura_${String(index + 1).padStart(3, '0')}`,
     governorate: DEFAULT_MANSOURA_GOVERNORATE,
     city: DEFAULT_MANSOURA_CITY,
@@ -296,7 +322,9 @@ export const INITIAL_SHIPPING_ZONES: ReadonlyArray<ShippingZoneRecord> =
     currency: SHIPPING_CURRENCY,
     enabled: true,
     source: 'pdf_mansoura_2026',
-  }));
+  })),
+  ...GHARBIA_INITIAL_SHIPPING_ZONES,
+];
 
 export function getInitialShippingZonesMap(): Record<string, ShippingZoneRecord> {
   const map: Record<string, ShippingZoneRecord> = {};
@@ -396,6 +424,11 @@ const CITY_EQUIVALENTS: Record<string, string> = {
   المنصوره: 'المنصوره',
   'مدينه المنصوره': 'المنصوره',
   'mansoura city': 'المنصوره',
+  samanoud: 'سمنود',
+  samannoud: 'سمنود',
+  'مدينه سمنود': 'سمنود',
+  'مركز سمنود': 'سمنود',
+  سمنود: 'سمنود',
 };
 
 export function canonicalizeGovernorateKey(governorate?: string | null): string {

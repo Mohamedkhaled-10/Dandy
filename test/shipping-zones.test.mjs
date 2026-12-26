@@ -7,9 +7,12 @@ import assert from 'node:assert/strict';
 
 import {
   DEFAULT_FREE_SHIPPING_THRESHOLD,
+  DEFAULT_GHARBIA_CITY,
+  DEFAULT_GHARBIA_GOVERNORATE,
   DEFAULT_MANSOURA_CITY,
   DEFAULT_MANSOURA_FEE,
   DEFAULT_MANSOURA_GOVERNORATE,
+  GHARBIA_INITIAL_SHIPPING_ZONES,
   INITIAL_SHIPPING_ZONES,
   LEGACY_GOVERNORATE_SHIPPING_RATES,
   MANSOURA_PDF_AREA_NAMES,
@@ -39,13 +42,19 @@ import {
   validateCheckoutForm,
 } from '../src/scripts/purchase-flow.ts';
 
-test('1. PDF seed contains exactly 131 Mansoura areas, all 50 EGP, enabled, no exact duplicates', () => {
+test('1. PDF seed contains exactly 131 Mansoura areas (50 EGP) + 4 Gharbia areas = 135 enabled zones, no exact duplicates', () => {
   assert.equal(MANSOURA_PDF_AREA_NAMES.length, 131);
-  assert.equal(INITIAL_SHIPPING_ZONES.length, 131);
+  assert.equal(GHARBIA_INITIAL_SHIPPING_ZONES.length, 4);
+  assert.equal(INITIAL_SHIPPING_ZONES.length, 135);
 
   const exactSet = new Set();
   const idSet = new Set();
-  for (const z of INITIAL_SHIPPING_ZONES) {
+  const mansouraZones = INITIAL_SHIPPING_ZONES.filter(
+    (z) => z.governorate === DEFAULT_MANSOURA_GOVERNORATE
+  );
+  assert.equal(mansouraZones.length, 131);
+
+  for (const z of mansouraZones) {
     assert.equal(z.governorate, DEFAULT_MANSOURA_GOVERNORATE);
     assert.equal(z.city, DEFAULT_MANSOURA_CITY);
     assert.equal(z.shippingFee, DEFAULT_MANSOURA_FEE);
@@ -54,6 +63,15 @@ test('1. PDF seed contains exactly 131 Mansoura areas, all 50 EGP, enabled, no e
     assert.ok(!exactSet.has(z.area), `Duplicate area found: ${z.area}`);
     assert.ok(!idSet.has(z.id), `Duplicate ID found: ${z.id}`);
     exactSet.add(z.area);
+    idSet.add(z.id);
+  }
+
+  for (const z of GHARBIA_INITIAL_SHIPPING_ZONES) {
+    assert.equal(z.governorate, DEFAULT_GHARBIA_GOVERNORATE);
+    assert.equal(z.city, DEFAULT_GHARBIA_CITY);
+    assert.equal(z.currency, 'EGP');
+    assert.equal(z.enabled, true);
+    assert.ok(!idSet.has(z.id), `Duplicate ID found: ${z.id}`);
     idSet.add(z.id);
   }
 
@@ -519,7 +537,7 @@ test('7. purchase-flow quote & order payload keep backward compatibility and nev
 test('8. Server loader & public/admin APIs handle seed, fetch failure, and unauthenticated admin safely (mocked fetch)', async () => {
   const originalFetch = globalThis.fetch;
   try {
-    // (a) RTDB returns null => 131 uninitialized seed zones
+    // (a) RTDB returns null => 135 uninitialized seed zones (131 Mansoura + 4 Gharbia)
     invalidateShippingZonesCache();
     globalThis.fetch = async () =>
       new Response('null', { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -528,15 +546,15 @@ test('8. Server loader & public/admin APIs handle seed, fetch failure, and unaut
     assert.equal(seedLoaded.loadFailed, false);
     assert.equal(seedLoaded.initialized, false);
     assert.equal(seedLoaded.source, 'seed');
-    assert.equal(seedLoaded.zones.length, 131);
+    assert.equal(seedLoaded.zones.length, 135);
 
-    // Public API returns 200 with 131 enabled zones only
+    // Public API returns 200 with 135 enabled zones only
     const publicApi = await import('../src/pages/api/shipping-zones/public.js');
     const pubOkRes = await publicApi.GET();
     assert.equal(pubOkRes.status, 200);
     const pubOkJson = await pubOkRes.json();
     assert.equal(pubOkJson.ok, true);
-    assert.equal(pubOkJson.zones.length, 131);
+    assert.equal(pubOkJson.zones.length, 135);
     assert.equal(pubOkJson.zones.every((z) => z.enabled === true), true);
 
     // (b) RTDB hard error => loadFailed: true, empty list, NEVER 0 EGP
@@ -626,4 +644,65 @@ test('8. Server loader & public/admin APIs handle seed, fetch failure, and unaut
     globalThis.fetch = originalFetch;
     invalidateShippingZonesCache();
   }
+});
+
+test('9. Gharbia (Samanoud) additional zones match exact image names/prices, normalize Arabic variants, and preserve legacy 70 EGP for unlisted Gharbia areas', () => {
+  const expected = [
+    ['ميت عساس', 15],
+    ['كفر حسان', 20],
+    ['كفر الثعبانيه', 30],
+    ['سمنود', 50],
+  ];
+
+  assert.deepEqual(
+    getShippingCitiesForGovernorate(INITIAL_SHIPPING_ZONES, 'Gharbia'),
+    ['سمنود']
+  );
+
+  for (const [area, fee] of expected) {
+    const res = resolveShippingRate({
+      governorate: 'الغربية',
+      city: 'سمنود',
+      area,
+      subtotal: 400,
+      zones: INITIAL_SHIPPING_ZONES,
+    });
+    assert.equal(res.status, 'matched_zone');
+    assert.equal(res.isCustomZone, true);
+    assert.equal(res.shippingFee, fee);
+    assert.equal(res.totalAmount, 400 + fee);
+
+    const notice = getCartShippingNotice({
+      locale: 'ar',
+      resolution: res,
+      zones: INITIAL_SHIPPING_ZONES,
+    });
+    assert.equal(notice.show, true);
+    assert.equal(notice.variant, 'custom_zone');
+    assert.equal(notice.message, `سعر التوصيل إلى ${area} هو ${fee} جنيهًا.`);
+  }
+
+  // Normalization check: كفر الثعبانية matches stored verbatim كفر الثعبانيه
+  const normMatch = resolveShippingRate({
+    governorate: 'Gharbia',
+    city: 'Samanoud',
+    area: 'كفر الثعبانية',
+    subtotal: 300,
+    zones: INITIAL_SHIPPING_ZONES,
+  });
+  assert.equal(normMatch.status, 'matched_zone');
+  assert.equal(normMatch.area, 'كفر الثعبانيه');
+  assert.equal(normMatch.shippingFee, 30);
+
+  // Unlisted Gharbia area still falls back to legacy Gharbia rate (70 EGP)
+  const unlistedGharbia = resolveShippingRate({
+    governorate: 'Gharbia',
+    city: 'طنطا',
+    area: 'حي آخر',
+    subtotal: 400,
+    zones: INITIAL_SHIPPING_ZONES,
+  });
+  assert.equal(unlistedGharbia.status, 'governorate_default');
+  assert.equal(unlistedGharbia.shippingFee, 70);
+  assert.equal(unlistedGharbia.isCustomZone, false);
 });
