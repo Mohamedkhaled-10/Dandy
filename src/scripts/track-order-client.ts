@@ -14,6 +14,7 @@ import {
   FALLBACK_CART_IMAGE,
   formatOrderLineItem,
   formatOrderTimestamp,
+  formatShippingAmount,
   getGovernorateLabel,
   normalizeOrderStatusMeta,
   upsertRecentLookup,
@@ -305,12 +306,16 @@ export function initTrackOrderPage(): void {
         ? Number.parseFloat(String(order.totalAmount))
         : sub + ship;
 
-    if (resSubtotal) resSubtotal.textContent = `${sub.toFixed(0)} ${currencyLabel}`;
+    if (resSubtotal) resSubtotal.textContent = `${formatShippingAmount(sub)} ${currencyLabel}`;
     if (resShipping) {
       resShipping.textContent =
-        ship === 0 ? (isEn ? 'Free Shipping' : 'شحن مجاني') : `${ship.toFixed(0)} ${currencyLabel}`;
+        ship === 0
+          ? isEn
+            ? 'Free Shipping'
+            : 'شحن مجاني'
+          : `${formatShippingAmount(ship)} ${currencyLabel}`;
     }
-    if (resTotal) resTotal.textContent = `${total.toFixed(0)} ${currencyLabel}`;
+    if (resTotal) resTotal.textContent = `${formatShippingAmount(total)} ${currencyLabel}`;
 
     const statusLabel = updateTimeline(order.status || 'New');
 

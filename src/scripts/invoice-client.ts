@@ -13,6 +13,7 @@ import {
   FALLBACK_CART_IMAGE,
   formatOrderLineItem,
   formatOrderTimestamp,
+  formatShippingAmount,
   getGovernorateLabel,
   normalizeOrderStatusMeta,
 } from './purchase-flow';
@@ -293,12 +294,16 @@ export function initInvoicePage(): void {
         ? Number.parseFloat(String(order.totalAmount))
         : subtotalVal + shippingVal;
 
-    if (tableSubtotal) tableSubtotal.textContent = `${subtotalVal.toFixed(0)} ${currencyLabel}`;
+    if (tableSubtotal) tableSubtotal.textContent = `${formatShippingAmount(subtotalVal)} ${currencyLabel}`;
     if (tableShipping) {
       tableShipping.textContent =
-        shippingVal === 0 ? (isEn ? 'Free Shipping' : 'شحن مجاني') : `${shippingVal.toFixed(0)} ${currencyLabel}`;
+        shippingVal === 0
+          ? isEn
+            ? 'Free Shipping'
+            : 'شحن مجاني'
+          : `${formatShippingAmount(shippingVal)} ${currencyLabel}`;
     }
-    if (tableGrandTotal) tableGrandTotal.textContent = `${totalVal.toFixed(0)} ${currencyLabel}`;
+    if (tableGrandTotal) tableGrandTotal.textContent = `${formatShippingAmount(totalVal)} ${currencyLabel}`;
 
     const statusLabel = applyTimelineAndStatus(order.status || 'New');
 

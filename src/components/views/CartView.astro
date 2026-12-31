@@ -16,7 +16,10 @@ import {
 import { buildLocalizedPath } from '../../i18n/routes';
 import type { Locale } from '../../i18n/types';
 import { getShippingZonesConfig } from '../../utils/shipping-zones-server';
-import { getCartShippingNotice } from '../../utils/shipping-zones';
+import {
+  getActiveShippingPricingSchedule,
+  getCartShippingNotice,
+} from '../../utils/shipping-zones';
 
 export interface Props {
   locale?: Locale;
@@ -346,10 +349,16 @@ const zeroPriceText = isEn ? '0 EGP' : '0 ج.م';
             <script
               type="application/json"
               id="shippingZonesData"
-              set:html={JSON.stringify({
-                loadFailed: shippingZonesConfig.loadFailed,
-                zones: enabledShippingZones,
-              }).replace(/</g, '\\u003c')}
+              set:html={(() => {
+                const serverNowMs = Date.now();
+                const pricingSchedule = getActiveShippingPricingSchedule(serverNowMs);
+                return JSON.stringify({
+                  loadFailed: shippingZonesConfig.loadFailed,
+                  zones: enabledShippingZones,
+                  serverNowMs,
+                  pricingVersion: pricingSchedule.version,
+                }).replace(/</g, '\\u003c');
+              })()}
             />
             <template id="cartRecCardsPool">
               {recEligibleCatalog.map((product) => (

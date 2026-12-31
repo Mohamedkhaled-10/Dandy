@@ -101,9 +101,68 @@ export interface CartShippingNotice {
 }
 
 /**
- * Legacy governorate tier rates preserved unchanged for all non-custom areas.
- * Kept in sync with src/scripts/purchase-flow.ts and src/pages/api/create-order.js.
+ * Legacy governorate tier rates preserved unchanged until 2027-01-01 00:00:00 Africa/Cairo
+ * (and for explicit legacy callers/historical orders created before activation).
  */
+export const SHIPPING_PRICING_TIMEZONE = 'Africa/Cairo' as const;
+export const SHIPPING_PRICING_VERSION_LEGACY = 'legacy_2026' as const;
+export const SHIPPING_PRICING_VERSION_2027 = 'egypt_post_waselha_2027_weight_2kg' as const;
+
+export type ShippingPricingVersion =
+  | typeof SHIPPING_PRICING_VERSION_LEGACY
+  | typeof SHIPPING_PRICING_VERSION_2027;
+
+export const SHIPPING_2027_EFFECTIVE_CAIRO = {
+  year: 2027,
+  month: 1,
+  day: 1,
+  hour: 0,
+  minute: 0,
+  second: 0,
+} as const;
+
+export const SHIPPING_2027_EFFECTIVE_ISO_CAIRO = '2027-01-01T00:00:00+02:00' as const;
+export const DEFAULT_UNKNOWN_GOV_FEE_LEGACY = 120;
+export const DEFAULT_UNKNOWN_GOV_FEE_2027 = 154.4;
+
+/**
+ * Official Egypt Post ("وصلها بالأوزان") weight-based surcharge note effective 1/1/2027:
+ * +7.98 EGP per additional 1 kg (incl. VAT). Kept as documented metadata only —
+ * never auto-charged because the store catalog does not track product weights.
+ */
+export const EGYPT_POST_2027_ADDITIONAL_KG_FEE = 7.98;
+export const EGYPT_POST_2027_BASE_WEIGHT_KG = 2;
+
+/**
+ * Official Egypt Post ("وصلها بالأحجام") volume-based reference table effective 1/1/2027
+ * (incl. VAT & insurance). Stored for auditability/future use only — never auto-applied
+ * because orders do not currently capture carton/bag dimensions.
+ */
+export const EGYPT_POST_2027_VOLUME_RATES = {
+  effectiveDateCairo: '2027-01-01',
+  currency: SHIPPING_CURRENCY,
+  includesVatAndInsurance: true,
+  dimensions: {
+    small: { cartonCm: '34*33*20', bagCm: '60*40' },
+    medium: { cartonCm: '37*37*38', bagCm: '80*60' },
+    large: { cartonCm: '56*51*46', bagCm: '110*70' },
+    extraWeight: { weightRangeKg: '30-50' },
+  },
+  zones: {
+    intraGovernorate: { small: 137.5, medium: 171.5, large: 268.4, extraWeight: 405.2 },
+    cairoAndGiza: { small: 160.1, medium: 194.3, large: 296.9, extraWeight: 445.1 },
+    lowerEgypt: { small: 160.1, medium: 194.3, large: 296.9, extraWeight: 445.1 },
+    upperEgypt: { small: 217.1, medium: 257, large: 371, extraWeight: 553.4 },
+    remoteAreas: {
+      small: 342.5,
+      medium: 382.4,
+      large: 419.2,
+      extraWeight: 787.1,
+      governorates: ['Matrouh', 'Red Sea', 'New Valley', 'North Sinai', 'South Sinai'],
+    },
+  },
+} as const;
+
 export const LEGACY_GOVERNORATE_SHIPPING_RATES: Record<string, number> = {
   Gharbia: 70,
   Dakahlia: 85,
@@ -134,12 +193,176 @@ export const LEGACY_GOVERNORATE_SHIPPING_RATES: Record<string, number> = {
   Matrouh: 120,
 };
 
+/**
+ * Official Egypt Post ("وصلها بالأوزان" — first 2 kg, incl. VAT & insurance)
+ * pricing schedule across all 27 Egyptian governorates, effective 2027-01-01 00:00:00 Africa/Cairo.
+ * Source: الإدارة العامة لمنطقة بريد المحلة الكبرى — قائمة أسعار وصلها بالأوزان من 1/1/2027.
+ */
+export const GOVERNORATE_SHIPPING_RATES_2027: Readonly<Record<string, number>> = {
+  Gharbia: 80,
+  Dakahlia: 91.7,
+  Sharqia: 91.7,
+  'Kafr El Sheikh': 91.7,
+  Qalyubia: 91.7,
+  Damietta: 91.7,
+  Cairo: 91.7,
+  Giza: 91.7,
+  Beheira: 91.7,
+  Monufia: 91.7,
+  Alexandria: 91.7,
+  'Port Said': 103.1,
+  Suez: 103.1,
+  Ismailia: 103.1,
+  Fayoum: 125.9,
+  'Beni Suef': 125.9,
+  Minya: 125.9,
+  Luxor: 148.7,
+  Aswan: 148.7,
+  Assiut: 148.7,
+  Sohag: 148.7,
+  Qena: 148.7,
+  'North Sinai': 154.4,
+  'South Sinai': 154.4,
+  'New Valley': 154.4,
+  'Red Sea': 154.4,
+  Matrouh: 154.4,
+};
+
+const CAIRO_DATE_PARTS_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: SHIPPING_PRICING_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+function toValidDate(value?: Date | number | string | null): Date {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
+export interface CairoDateTimeParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+/**
+ * Extracts exact wall-clock date/time components in Africa/Cairo using Intl.DateTimeFormat.
+ * Never depends on browser/server local timezone or hardcoded UTC offsets.
+ */
+export function getCairoDateTimeParts(now?: Date | number | string | null): CairoDateTimeParts {
+  const date = toValidDate(now);
+  const parts = CAIRO_DATE_PARTS_FORMATTER.formatToParts(date);
+  const map: Record<string, number> = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') {
+      map[part.type] = Number.parseInt(part.value, 10);
+    }
+  }
+  return {
+    year: map.year || 0,
+    month: map.month || 1,
+    day: map.day || 1,
+    hour: map.hour === 24 ? 0 : (map.hour || 0),
+    minute: map.minute || 0,
+    second: map.second || 0,
+  };
+}
+
+/**
+ * Returns true strictly at or after 2027-01-01 00:00:00 Africa/Cairo.
+ * Remains true indefinitely afterward until a future pricing update is deployed.
+ */
+export function isShippingPricing2027Active(now?: Date | number | string | null): boolean {
+  const current = getCairoDateTimeParts(now);
+  const eff = SHIPPING_2027_EFFECTIVE_CAIRO;
+
+  if (current.year !== eff.year) return current.year > eff.year;
+  if (current.month !== eff.month) return current.month > eff.month;
+  if (current.day !== eff.day) return current.day > eff.day;
+  if (current.hour !== eff.hour) return current.hour > eff.hour;
+  if (current.minute !== eff.minute) return current.minute > eff.minute;
+  return current.second >= eff.second;
+}
+
+export interface ActiveShippingPricingSchedule {
+  version: ShippingPricingVersion;
+  is2027Active: boolean;
+  effectiveTimezone: typeof SHIPPING_PRICING_TIMEZONE;
+  effectiveDateCairo: typeof SHIPPING_2027_EFFECTIVE_ISO_CAIRO;
+  rates: Readonly<Record<string, number>>;
+  unknownGovernorateFee: number;
+}
+
+export function getActiveShippingPricingSchedule(
+  now?: Date | number | string | null
+): ActiveShippingPricingSchedule {
+  const is2027Active = isShippingPricing2027Active(now);
+  return {
+    version: is2027Active ? SHIPPING_PRICING_VERSION_2027 : SHIPPING_PRICING_VERSION_LEGACY,
+    is2027Active,
+    effectiveTimezone: SHIPPING_PRICING_TIMEZONE,
+    effectiveDateCairo: SHIPPING_2027_EFFECTIVE_ISO_CAIRO,
+    rates: is2027Active ? GOVERNORATE_SHIPPING_RATES_2027 : LEGACY_GOVERNORATE_SHIPPING_RATES,
+    unknownGovernorateFee: is2027Active
+      ? DEFAULT_UNKNOWN_GOV_FEE_2027
+      : DEFAULT_UNKNOWN_GOV_FEE_LEGACY,
+  };
+}
+
+export function getActiveGovernorateShippingRates(
+  now?: Date | number | string | null
+): Readonly<Record<string, number>> {
+  return getActiveShippingPricingSchedule(now).rates;
+}
+
+export function getActiveShippingFeeForGovernorate(
+  governorate?: string | null,
+  now?: Date | number | string | null
+): number {
+  const schedule = getActiveShippingPricingSchedule(now);
+  const canonical = canonicalizeGovernorateKey(governorate);
+  if (!canonical) return schedule.unknownGovernorateFee;
+  return schedule.rates[canonical] !== undefined
+    ? schedule.rates[canonical]
+    : schedule.unknownGovernorateFee;
+}
+
 export function getLegacyShippingFeeForGovernorate(governorate?: string | null): number {
   const canonical = canonicalizeGovernorateKey(governorate);
-  if (!canonical) return 120;
+  if (!canonical) return DEFAULT_UNKNOWN_GOV_FEE_LEGACY;
   return LEGACY_GOVERNORATE_SHIPPING_RATES[canonical] !== undefined
     ? LEGACY_GOVERNORATE_SHIPPING_RATES[canonical]
-    : 120;
+    : DEFAULT_UNKNOWN_GOV_FEE_LEGACY;
+}
+
+/**
+ * Formats EGP shipping/total amounts without rounding away piasters:
+ * - Whole numbers render cleanly without decimals (e.g., 80 -> "80", 85 -> "85")
+ * - Fractional amounts render with exact 2 decimal places (e.g., 91.7 -> "91.70")
+ */
+export function formatShippingAmount(amount?: number | string | null): string {
+  const num = typeof amount === 'number' ? amount : Number.parseFloat(String(amount ?? '0'));
+  if (!Number.isFinite(num)) return '0';
+  const rounded = Math.round(num * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
 /**
@@ -696,10 +919,13 @@ export function resolveShippingRate(params: {
   zonesLoadFailed?: boolean;
   legacyFeeFn?: (gov: string) => number;
   freeShippingThreshold?: number;
+  now?: Date | number | string | null;
 }): ShippingRateResolution {
   const safeSubtotal = Number.isFinite(params.subtotal) && params.subtotal > 0 ? params.subtotal : 0;
   const threshold = params.freeShippingThreshold ?? DEFAULT_FREE_SHIPPING_THRESHOLD;
-  const legacyFn = params.legacyFeeFn ?? getLegacyShippingFeeForGovernorate;
+  const legacyFn =
+    params.legacyFeeFn ?? ((gov: string) => getActiveShippingFeeForGovernorate(gov, params.now));
+  const roundMoney = (val: number) => Math.round(val * 100) / 100;
 
   const cleanGov = canonicalizeGovernorateKey(params.governorate);
   const cleanCity = typeof params.city === 'string' ? params.city.trim() : '';
@@ -742,7 +968,7 @@ export function resolveShippingRate(params: {
       zone: null,
       baseRate: legacyBaseRate,
       shippingFee: fee,
-      totalAmount: safeSubtotal + fee,
+      totalAmount: roundMoney(safeSubtotal + fee),
       currency: SHIPPING_CURRENCY,
     };
   }
@@ -771,7 +997,7 @@ export function resolveShippingRate(params: {
       zone,
       baseRate,
       shippingFee: finalFee,
-      totalAmount: safeSubtotal + finalFee,
+      totalAmount: roundMoney(safeSubtotal + finalFee),
       currency: SHIPPING_CURRENCY,
     };
   }
@@ -791,7 +1017,7 @@ export function resolveShippingRate(params: {
       zone,
       baseRate: legacyBaseRate,
       shippingFee: finalFee,
-      totalAmount: safeSubtotal + finalFee,
+      totalAmount: roundMoney(safeSubtotal + finalFee),
       currency: SHIPPING_CURRENCY,
     };
   }
@@ -811,7 +1037,7 @@ export function resolveShippingRate(params: {
       zone: null,
       baseRate: legacyBaseRate,
       shippingFee: finalFee,
-      totalAmount: safeSubtotal + finalFee,
+      totalAmount: roundMoney(safeSubtotal + finalFee),
       currency: SHIPPING_CURRENCY,
     };
   }
@@ -831,7 +1057,7 @@ export function resolveShippingRate(params: {
     zone: null,
     baseRate: legacyBaseRate,
     shippingFee: finalFee,
-    totalAmount: safeSubtotal + finalFee,
+    totalAmount: roundMoney(safeSubtotal + finalFee),
     currency: SHIPPING_CURRENCY,
   };
 }

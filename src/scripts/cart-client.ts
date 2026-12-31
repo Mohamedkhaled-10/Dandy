@@ -23,6 +23,7 @@ import {
   extractCollectionSubItems,
   FALLBACK_CART_IMAGE,
   formatOrderLineItem,
+  formatShippingAmount,
   getGovernorateLabel,
   parseCartArrayFromStrings,
   resolveEffectiveUnitPrice,
@@ -171,18 +172,60 @@ export function initCartCheckoutPage(): void {
   const OTHER_CITY_VALUE = '__other_city__';
   const OTHER_AREA_VALUE = '__other_area__';
 
-  const shippingZonesPayload: { loadFailed: boolean; zones: ShippingZoneRecord[] } = (() => {
+  const shippingZonesPayload: { loadFailed: boolean; zones: ShippingZoneRecord[]; serverNowMs?: number } = (() => {
     try {
       const raw = document.getElementById('shippingZonesData')?.textContent || '{}';
       const parsed = JSON.parse(raw);
       return {
         loadFailed: Boolean(parsed?.loadFailed),
         zones: Array.isArray(parsed?.zones) ? parsed.zones : [],
+        serverNowMs:
+          typeof parsed?.serverNowMs === 'number' && Number.isFinite(parsed.serverNowMs)
+            ? parsed.serverNowMs
+            : undefined,
       };
     } catch {
       return { loadFailed: true, zones: [] };
     }
   })();
+
+  let serverClockOffsetMs =
+    typeof shippingZonesPayload.serverNowMs === 'number'
+      ? shippingZonesPayload.serverNowMs - Date.now()
+      : 0;
+  let isRefreshingShippingSchedule = false;
+
+  function getEstimatedServerNow(): Date {
+    return new Date(Date.now() + serverClockOffsetMs);
+  }
+
+  async function refreshShippingScheduleFromServer(): Promise<void> {
+    if (isRefreshingShippingSchedule) return;
+    isRefreshingShippingSchedule = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch('/api/shipping-zones/public', {
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data && typeof data.serverNowMs === 'number' && Number.isFinite(data.serverNowMs)) {
+        serverClockOffsetMs = data.serverNowMs - Date.now();
+      }
+      if (data && data.ok === true && Array.isArray(data.zones)) {
+        shippingZonesPayload.zones = data.zones;
+        shippingZonesPayload.loadFailed = false;
+      }
+    } catch {
+      // Fail-safe: keep already-loaded zones & estimated server time without blocking checkout
+    } finally {
+      window.clearTimeout(timer);
+      isRefreshingShippingSchedule = false;
+    }
+  }
 
   let selectedAreaId = '';
   let selectedAreaName = '';
@@ -617,14 +660,15 @@ export function initCartCheckoutPage(): void {
       areaId,
       zones: shippingZonesPayload.zones,
       zonesLoadFailed: shippingZonesPayload.loadFailed,
+      now: getEstimatedServerNow(),
     });
 
-    if (subtotalValSummary) subtotalValSummary.textContent = `${subtotal.toFixed(0)} ${currencyLabel}`;
-    if (subtotalValSummary2) subtotalValSummary2.textContent = `${subtotal.toFixed(0)} ${currencyLabel}`;
+    if (subtotalValSummary) subtotalValSummary.textContent = `${formatShippingAmount(subtotal)} ${currencyLabel}`;
+    if (subtotalValSummary2) subtotalValSummary2.textContent = `${formatShippingAmount(subtotal)} ${currencyLabel}`;
 
     const hasResolvedFee = quote.hasGovernorate && quote.shippingFee !== null;
     if (grandTotalSummaryValue1) {
-      grandTotalSummaryValue1.textContent = `${(hasResolvedFee ? quote.totalAmount : subtotal).toFixed(0)} ${currencyLabel}`;
+      grandTotalSummaryValue1.textContent = `${formatShippingAmount(hasResolvedFee ? quote.totalAmount : subtotal)} ${currencyLabel}`;
     }
 
     if (shippingCostSummary1) {
@@ -632,7 +676,7 @@ export function initCartCheckoutPage(): void {
         shippingCostSummary1.textContent = isEn ? 'Free Shipping' : 'شحن مجاني';
         shippingCostSummary1.className = 'dandy-sum-value dandy-sum-value--free';
       } else if (hasResolvedFee) {
-        shippingCostSummary1.textContent = `${quote.shippingFee} ${currencyLabel}`;
+        shippingCostSummary1.textContent = `${formatShippingAmount(quote.shippingFee)} ${currencyLabel}`;
         shippingCostSummary1.className = 'dandy-sum-value dandy-tabular';
       } else {
         shippingCostSummary1.textContent = isEn
@@ -648,7 +692,7 @@ export function initCartCheckoutPage(): void {
           shippingCostSummary2.textContent = isEn ? 'Free Shipping' : 'شحن مجاني';
           shippingCostSummary2.className = 'dandy-sum-value dandy-sum-value--free';
         } else {
-          shippingCostSummary2.textContent = `${quote.shippingFee} ${currencyLabel}`;
+          shippingCostSummary2.textContent = `${formatShippingAmount(quote.shippingFee)} ${currencyLabel}`;
           shippingCostSummary2.className = 'dandy-sum-value dandy-tabular';
         }
       } else if (quote.isFreeShipping) {
@@ -663,7 +707,7 @@ export function initCartCheckoutPage(): void {
     }
 
     if (grandTotalSummaryValue2) {
-      grandTotalSummaryValue2.textContent = `${quote.totalAmount.toFixed(0)} ${currencyLabel}`;
+      grandTotalSummaryValue2.textContent = `${formatShippingAmount(quote.totalAmount)} ${currencyLabel}`;
     }
 
     updateFreeShippingBanner(subtotal);
@@ -1020,6 +1064,7 @@ export function initCartCheckoutPage(): void {
       areaId: sanitized.areaId,
       zones: shippingZonesPayload.zones,
       zonesLoadFailed: shippingZonesPayload.loadFailed,
+      now: getEstimatedServerNow(),
     });
 
     if (revCustName) revCustName.textContent = sanitized.name;
@@ -1095,20 +1140,43 @@ export function initCartCheckoutPage(): void {
       revProductsList.appendChild(listEl);
     }
 
-    if (summSubtotal) summSubtotal.textContent = `${subtotal.toFixed(0)} ${currencyLabel}`;
+    if (summSubtotal) summSubtotal.textContent = `${formatShippingAmount(subtotal)} ${currencyLabel}`;
     if (summShipping) {
       summShipping.textContent = quote.isFreeShipping
         ? isEn
           ? 'Free Shipping'
           : 'شحن مجاني'
-        : `${quote.shippingFee ?? 0} ${currencyLabel}`;
+        : `${formatShippingAmount(quote.shippingFee ?? 0)} ${currencyLabel}`;
       summShipping.className = quote.isFreeShipping
         ? 'dandy-sum-value dandy-sum-value--free dandy-tabular'
         : 'dandy-sum-value dandy-tabular';
     }
-    if (finalSummaryTotal) finalSummaryTotal.textContent = `${quote.totalAmount.toFixed(0)} ${currencyLabel}`;
+    if (finalSummaryTotal) finalSummaryTotal.textContent = `${formatShippingAmount(quote.totalAmount)} ${currencyLabel}`;
 
     goToStep(3);
+    void refreshShippingScheduleFromServer().then(() => {
+      updateSummaryTotals();
+      const latestValues = getFormInputValues();
+      const latestSubtotal = calculateCartSubtotal(cart);
+      const latestQuote = calculateShippingQuote(latestSubtotal, latestValues.governorate, {
+        city: latestValues.city,
+        area: latestValues.area,
+        areaId: latestValues.areaId,
+        zones: shippingZonesPayload.zones,
+        zonesLoadFailed: shippingZonesPayload.loadFailed,
+        now: getEstimatedServerNow(),
+      });
+      if (summShipping) {
+        summShipping.textContent = latestQuote.isFreeShipping
+          ? isEn
+            ? 'Free Shipping'
+            : 'شحن مجاني'
+          : `${formatShippingAmount(latestQuote.shippingFee ?? 0)} ${currencyLabel}`;
+      }
+      if (finalSummaryTotal) {
+        finalSummaryTotal.textContent = `${formatShippingAmount(latestQuote.totalAmount)} ${currencyLabel}`;
+      }
+    });
   }
 
   function showReviewError(message: string): void {

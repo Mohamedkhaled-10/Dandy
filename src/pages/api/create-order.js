@@ -17,7 +17,7 @@ import { sendTelegramNotification } from '../../utils/telegram.js';
 import { getShippingZonesConfig } from '../../utils/shipping-zones-server.ts';
 import {
   buildShippingSnapshot,
-  getLegacyShippingFeeForGovernorate,
+  getActiveShippingFeeForGovernorate,
   resolveShippingRate,
 } from '../../utils/shipping-zones.ts';
 
@@ -42,39 +42,8 @@ function getAdminApp() {
   });
 }
 
-// Shipping rates by governorate in Egypt
-const shippingRates = {
-  "Gharbia": 70,
-  "Dakahlia": 85,
-  "Sharqia": 85,
-  "Kafr El Sheikh": 85,
-  "Qalyubia": 85,
-  "Port Said": 85,
-  "Damietta": 85,
-  "Suez": 85,
-  "Ismailia": 85,
-  "Cairo": 85,
-  "Giza": 85,
-  "Beheira": 85,
-  "Monufia": 85,
-  "Alexandria": 85,
-  "Fayoum": 100,
-  "Beni Suef": 100,
-  "Minya": 100,
-  "Luxor": 120,
-  "Aswan": 120,
-  "Assiut": 120,
-  "Sohag": 120,
-  "North Sinai": 120,
-  "South Sinai": 120,
-  "Qena": 120,
-  "New Valley": 120,
-  "Red Sea": 120,
-  "Matrouh": 120
-};
-
-function getShippingFeeForGov(govName) {
-  return getLegacyShippingFeeForGovernorate(govName);
+function getShippingFeeForGov(govName, now = new Date()) {
+  return getActiveShippingFeeForGovernorate(govName, now);
 }
 
 export async function POST({ request }) {
@@ -534,6 +503,8 @@ export async function POST({ request }) {
     }
 
     // حساب مصاريف الشحن الموثوق من السيرفر فقط (تجاهل أي قيمة shippingFee مرسلة من المتصفح)
+    // يُستخدم وقت الخادم الحالي مفسّراً بتوقيت Africa/Cairo لتفعيل أسعار 2027 تلقائياً في 1/1/2027 00:00:00
+    const orderServerNow = new Date();
     const shippingZonesConfig = await getShippingZonesConfig({ bypassCache: true, adminDb });
     const shippingResolution = resolveShippingRate({
       subtotal,
@@ -543,8 +514,8 @@ export async function POST({ request }) {
       areaId,
       zones: shippingZonesConfig.zones,
       zonesLoadFailed: shippingZonesConfig.loadFailed,
-      legacyFeeFn: getShippingFeeForGov,
       freeShippingThreshold: 2000,
+      now: orderServerNow,
     });
 
     // رفض معرفات المناطق غير الصالحة أو المعطلة إذا أرسلها العميل صراحةً
@@ -571,7 +542,7 @@ export async function POST({ request }) {
       }
     }
 
-    const shippingFee = shippingResolution.shippingFee ?? getShippingFeeForGov(governorate);
+    const shippingFee = shippingResolution.shippingFee ?? getShippingFeeForGov(governorate, orderServerNow);
     const shippingSnapshot = buildShippingSnapshot(shippingResolution);
     const resolvedAreaName = shippingSnapshot.area || area;
     const totalAmount = subtotal + shippingFee;

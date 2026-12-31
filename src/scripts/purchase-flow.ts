@@ -20,11 +20,15 @@ import {
 } from '../i18n/content/en/products';
 import { EN_PINK_FRIDAY_OVERLAY } from '../i18n/content/en/pink-friday';
 import {
+  formatShippingAmount,
+  getActiveShippingFeeForGovernorate,
   resolveShippingRate,
   type ShippingRateType,
   type ShippingResolutionStatus,
   type ShippingZoneRecord,
 } from '../utils/shipping-zones';
+
+export { formatShippingAmount };
 
 export const GOVERNORATES: ReadonlyArray<{ value: string; labelAr: string; shippingFee: number }> = [
   { value: 'Cairo', labelAr: 'القاهرة', shippingFee: 85 },
@@ -154,6 +158,7 @@ export interface ShippingQuoteOptions {
   areaId?: string | null;
   zones?: ReadonlyArray<ShippingZoneRecord> | null;
   zonesLoadFailed?: boolean;
+  now?: Date | number | string | null;
 }
 
 export interface CheckoutFormInput {
@@ -341,10 +346,13 @@ export function calculateCartItemCount(cart: CartItemInput[]): number {
  * Preserves the exact rule in cart.astro and api/create-order.js:
  * shippingFee is 0 when subtotal > 2000 (strictly greater than 2000 EGP).
  */
-export function getShippingFeeForGovernorate(governorate?: string | null): number | null {
+export function getShippingFeeForGovernorate(
+  governorate?: string | null,
+  now?: Date | number | string | null
+): number | null {
   const clean = typeof governorate === 'string' ? governorate.trim() : '';
   if (!clean) return null;
-  return SHIPPING_RATES[clean] !== undefined ? SHIPPING_RATES[clean] : 120;
+  return getActiveShippingFeeForGovernorate(clean, now);
 }
 
 export function getGovernorateArabicLabel(governorate?: string | null): string {
@@ -384,7 +392,7 @@ export function calculateShippingQuote(
     areaId: options?.areaId,
     zones: options?.zones,
     zonesLoadFailed: options?.zonesLoadFailed,
-    legacyFeeFn: (gov) => (SHIPPING_RATES[gov] !== undefined ? SHIPPING_RATES[gov] : 120),
+    now: options?.now,
     freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
   });
 

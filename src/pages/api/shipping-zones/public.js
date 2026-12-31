@@ -5,7 +5,10 @@ export const prerender = false;
 // On fetch failure, returns ok: false with loadFailed: true so callers fall back
 // safely to legacy governorate rates (never 0 EGP).
 import { getShippingZonesConfig } from '../../../utils/shipping-zones-server.ts';
-import { SHIPPING_CURRENCY } from '../../../utils/shipping-zones.ts';
+import {
+  getActiveShippingPricingSchedule,
+  SHIPPING_CURRENCY,
+} from '../../../utils/shipping-zones.ts';
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json',
@@ -40,6 +43,9 @@ export async function GET() {
         enabled: true,
       }));
 
+    const serverNowMs = Date.now();
+    const pricingSchedule = getActiveShippingPricingSchedule(serverNowMs);
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -47,6 +53,13 @@ export async function GET() {
         loadFailed: false,
         currency: SHIPPING_CURRENCY,
         source: config.source,
+        serverNowMs,
+        pricing: {
+          version: pricingSchedule.version,
+          is2027Active: pricingSchedule.is2027Active,
+          effectiveTimezone: pricingSchedule.effectiveTimezone,
+          effectiveDateCairo: pricingSchedule.effectiveDateCairo,
+        },
         zones: publicZones,
       }),
       { status: 200, headers: NO_STORE_HEADERS }

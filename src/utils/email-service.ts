@@ -3,6 +3,10 @@ import crypto from 'node:crypto';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
 import { getOrCreateInvoiceToken } from './invoice-token.ts';
+import {
+  formatShippingAmount,
+  getActiveShippingFeeForGovernorate,
+} from './shipping-zones.ts';
 
 export type NotificationStatus =
   | 'accepted_by_mailapp'
@@ -162,26 +166,20 @@ export const EGYPT_SHIPPING_RATES: Record<string, number> = {
 };
 
 /**
- * Returns standard shipping fee for an Egyptian governorate (in English or Arabic).
- * Defaults to 120 EGP if governorate is unrecognized or empty.
+ * Returns standard shipping fee for an Egyptian governorate (in English or Arabic)
+ * using the centralized Africa/Cairo scheduled pricing resolver.
+ * Defaults to the active unknown-governorate fallback if unrecognized or empty.
  */
-export function getShippingFeeForGov(govName?: string): number {
-  if (!govName) return 120;
-  const trimmed = String(govName).trim();
-  if (EGYPT_SHIPPING_RATES[trimmed] !== undefined) {
-    return EGYPT_SHIPPING_RATES[trimmed];
-  }
-  const lower = trimmed.toLowerCase();
-  for (const [key, fee] of Object.entries(EGYPT_SHIPPING_RATES)) {
-    if (key.toLowerCase() === lower) {
-      return fee;
-    }
-  }
-  return 120;
+export function getShippingFeeForGov(
+  govName?: string,
+  referenceTime?: Date | number | string | null
+): number {
+  return getActiveShippingFeeForGovernorate(govName, referenceTime);
 }
 
 /**
  * Formats currency in Egyptian Pounds (EGP) consistently across emails.
+ * Preserves exact piasters for decimal amounts (e.g. 91.70 ج.م) without rounding.
  * Never outputs blank, NaN, or undefined.
  */
 export function formatEGP(amount: number | string | null | undefined): string {
@@ -190,7 +188,11 @@ export function formatEGP(amount: number | string | null | undefined): string {
   }
   const num = typeof amount === 'number' ? amount : parseFloat(String(amount).replace(/[^0-9.-]+/g, ''));
   if (isNaN(num)) return '0 ج.م';
-  return `${Number(num).toLocaleString('en-US')} ج.م`;
+  const rounded = Math.round(num * 100) / 100;
+  const formatted = Number.isInteger(rounded)
+    ? rounded.toLocaleString('en-US')
+    : formatShippingAmount(rounded);
+  return `${formatted} ج.م`;
 }
 
 /**
@@ -321,7 +323,7 @@ export function calculateOrderFinancials(order: any): CalculatedFinancials {
     if (subtotal > 2000) {
       shippingFee = 0;
     } else {
-      shippingFee = getShippingFeeForGov(order.governorate);
+      shippingFee = getShippingFeeForGov(order.governorate, order.timestamp || null);
     }
   }
 
